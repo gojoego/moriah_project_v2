@@ -1,156 +1,99 @@
-The Moriah Project
+# The Moriah Project
 
-A forum created for people to express what they wish they could say to someone who has passed away from suicide
+The Moriah Project is a community platform for people grieving the loss of someone to suicide, providing a dedicated space to express what they wish they could say through writing, reflection, and remembrance.
 
-## Architecture
+**Live application:** https://moriahproject.org
 
-### Frontend
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
+## Mission
 
-### Backend
-- Node.js
-- Express
-- TypeScript
-- PostgreSQL
-- Supabase
+The Moriah Project aims to create a compassionate, accessible, and secure environment where individuals can share their experiences of grief and honor the memories of those they have lost.
 
-### Infrastructure
-- Fly.io deployment
-- GitHub Actions CI pipeline
-    - TypeScript validation
-    - Automated testing
-    - Build verification
+## Key Features
 
-(currently expanding )
+- User registration and authentication
+- Secure password recovery
+- Creation and publication of memorial posts
+- Browsing community memorial posts
+- Personal post management
+- User profile management
+- Account deletion
+- Role-based administration
 
-# Key Features
+## Technology Stack
 
-1. Authentication
-- User signup and login
-- JWT-based authentication
-- Protected API routes
-- User profile retrieval
-- Password reset workflow
-    - Secure token generation
-    - Expiring reset links
-    - Email delivery through Resend
-
-2. Create Memorial Posts
-- Users can create long-form reflections containing:
-    - Name of the deceased
-    - Background/context
-    - "What I wish I could say" reflection
-
-3. Browse Posts
-Users can:
-- View recent memorial posts
-- View individual post pages
-- View their own submitted posts
-
-4. Post Management
-Authenticated users can:
-- Create posts
-- Update their own posts
-- Delete their own posts
-
-5. Administrative Portal (in development)
-
-# Database Schema
-
-## users
-
-| Column | Description |
+| Layer | Technologies |
 |---|---|
-| id | UUID primary key |
-| display_name | User display name |
-| email | Unique user email |
-| password | Hashed password |
-| role | User permission level |
-| password_reset_token_hash | Hash of the password reset token |
-| password_reset_expires_at | Password reset expiration timestamp |
-| created_at | Account creation timestamp |
-| updated_at | Last update timestamp |
+| Frontend | Next.js, React, TypeScript |
+| Styling | Tailwind CSS, shadcn/ui |
+| Backend | Node.js, Express, TypeScript |
+| Database | PostgreSQL, Supabase |
+| Authentication | JWT |
+| Email | Resend |
+| Frontend Hosting | Vercel |
+| Backend Hosting | Fly.io |
+| CI/CD | GitHub Actions |
+| Testing | Jest, Supertest |
+| Validation | Zod |
+| Security Analysis | CodeQL |
 
-## posts
+## Architecture Overview
 
-| Column | Description |
-|---|---|
-| id | UUID primary key |
-| author_id | User who created the post |
-| deceased_name | Name of deceased person |
-| background | Background and context |
-| content | Memorial reflection |
-| status | Post visibility status |
-| created_at | Creation timestamp |
-| updated_at | Last update timestamp |
+The application uses a decoupled frontend and backend architecture. The frontend communicates with an Express REST API, which manages application logic, authentication, authorization, and database operations.
 
+See [Architecture Documentation](docs/ARCHITECTURE.md) for additional details.
 
-# API Overview
+## Engineering Practices
 
-## Authentication
-
-POST /api/auth/signup
-POST /api/auth/login
-GET /api/auth/me
-POST /api/auth/forgot-password
-POST /api/auth/reset-password
-
-## Posts
-
-GET /api/posts
-GET /api/posts/:id
-GET /api/posts/me
-POST /api/posts
-PUT /api/posts/:id
-DELETE /api/posts/:id
-
-# Development Status
-
-Completed:
-
-✅ Frontend authentication flows  
-✅ Backend API architecture  
-✅ PostgreSQL database schema  
-✅ JWT authentication  
-✅ Protected routes  
-✅ Memorial post CRUD operations  
-✅ Password reset workflow  
-✅ Email integration with Resend  
-✅ Automated CI checks with GitHub Actions  
-
-Currently working on:
-
-- Expanding automated test coverage
-- Production hardening
-- Additional user experience improvements
-- Deployment automation improvements
-
----
-
-# Engineering Practices
-
-- Type-safe development with TypeScript
-- API validation using Zod
-- Automated testing with Jest and Supertest
-- Database migrations using Supabase CLI
+- Type-safe application development
+- RESTful API design
+- Input validation
+- Parameterized database queries
+- Version-controlled database migrations
+- Automated testing
+- Continuous integration
 - Environment-based configuration
-- CI validation through GitHub Actions
+- Security-focused development
 
----
+## Development Setup
 
-# Motivation
+Refer to the frontend and backend configuration files for dependencies, environment variables, and development commands.
+
+Never commit credentials or populated environment files.
+
+## Project Status
+
+The Moriah Project is actively maintained and under continuous development.
+
+Current priorities include:
+
+- Production security and reliability
+- Automated test coverage
+- Community safety and moderation
+- Accessibility
+- Infrastructure automation
+- User experience improvements
+
+See the [Project Roadmap](docs/ROADMAP.md) for planned development milestones.
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Security](SECURITY.md)
+- [AI Agent Instructions](AGENTS.md)
+
+## Motivation
 
 The Moriah Project was created to provide a dedicated space for people to process grief through writing, reflection, and remembrance after losing someone to suicide.
 
-## Ownership
+## Ownership and Licensing
 
 The Moriah Project and its original source code are owned by **gojoego LLC**.
 
 Copyright © 2025–2026 gojoego LLC. All rights reserved.
 
 This repository is publicly viewable for portfolio and demonstration purposes.
-No license is granted for reuse, modification, or distribution of the original
-project code. Third-party dependencies remain subject to their respective licenses.
+
+No license is granted for reuse, modification, or distribution of the original project code. Third-party dependencies remain subject to their respective licenses.
+
+See [LICENSE](LICENSE) for additional information.
