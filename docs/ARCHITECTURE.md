@@ -201,7 +201,7 @@ The testing strategy covers:
 - Input validation
 - Application error handling
 
-The browser suite covers sign-up, login, logout, and support chat interactions, including resource requests and crisis messaging. Authentication uses a disposable local Supabase stack with seeded test data in the [Playwright workflow](../.github/workflows/playwright.yml). The chat specs mock API responses. See the [verification guide](context/verification.md#service-dependent-verification) for local prerequisites and the database reset behavior.
+The browser suite covers sign-up, login, logout, and support chat interactions, including resource requests and crisis messaging. Each Playwright job in the [CI workflow](../.github/workflows/ci.yml) uses its own local Supabase instance with seeded test data. The chat specs mock API responses. See the [verification guide](context/verification.md#service-dependent-verification) for local prerequisites and the database reset behavior.
 
 Future improvements include broader integration and browser coverage.
 
