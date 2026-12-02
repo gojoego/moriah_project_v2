@@ -1,15 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { removeToken } from "@/lib/auth"
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/constants/routes";
 
 export function LogoutButton() {
     const router = useRouter();
+    const { logout } = useAuth();
 
     const handleLogout = () => {
-        removeToken();
+        logout();
         router.push(ROUTES.LOGIN);
     }
 

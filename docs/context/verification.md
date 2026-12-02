@@ -44,6 +44,7 @@ node .cyc/engine/bin/cyc.mjs onboard --verify
 ### Service-dependent verification
 
 - `npm run test:e2e` resets the local Supabase database at `127.0.0.1:54322` and loads `supabase/seed.e2e.sql` before starting Playwright. Use a disposable local Supabase stack, its container runtime, the Supabase CLI, `psql`, Playwright browser binaries, and isolated frontend and backend `.env.e2e` files with synthetic credentials. The [Playwright workflow](../../.github/workflows/playwright.yml) defines the environment and covers Chromium, Firefox and WebKit. Playwright can reuse servers on ports 3000 and 4000 outside CI. Keep both ports free before the run, or use CI mode to prevent server reuse.
+- In local `backend/.env.e2e`, include `e2e-signup-chromium@moriahproject.org`, `e2e-signup-firefox@moriahproject.org`, and `e2e-signup-webkit@moriahproject.org` in the comma-separated `BETA_ALLOWED_EMAILS` value, as CI does. The signup spec uses a fixed address for each browser, and the API enforces the invite list during E2E runs. Restart any reused backend after changing the file.
 - [CodeQL](../../.github/workflows/codeql.yml) runs in GitHub Actions and publishes security results with `security-events: write`. [Backend deployment](../../.github/workflows/deploy-backend.yml) uses Fly.io credentials and is outside CYC verification.
 - Keep production database URLs, real accounts, deployment credentials and populated dotenv files out of verification. Follow [SECURITY.md](../../SECURITY.md) for test data and credential handling.
 

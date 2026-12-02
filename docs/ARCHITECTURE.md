@@ -85,6 +85,8 @@ flowchart TD
 
 The application uses JWT-based authentication.
 
+After login or signup, the frontend stores the issued token and refreshes the shared authenticated user before navigating to the profile page. Logout clears both the token and the shared user state before navigating to login. The profile page redirects unauthenticated users to login.
+
 Authentication responsibilities include:
 
 - User registration
