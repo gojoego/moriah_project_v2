@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "verification": {
+    "commands": [
+      {
+        "id": "typecheck",
+        "command": "node",
+        "args": [".cyc/isolated-build.mjs", "typecheck"],
+        "timeoutMs": 600000
+      },
+      {
+        "id": "lint",
+        "command": "npm",
+        "args": ["run", "lint"],
+        "timeoutMs": 300000
+      },
+      {
+        "id": "backend-test",
+        "command": "npm",
+        "args": ["run", "test"],
+        "timeoutMs": 300000
+      },
+      {
+        "id": "build",
+        "command": "node",
+        "args": [".cyc/isolated-build.mjs"],
+        "timeoutMs": 600000
+      }
+    ]
+  },
+  "limits": {
+    "maxAttempts": 3,
+    "maxNoProgress": 2
+  },
+  "delivery": {
+    "presentation": "project",
+    "defaultCharacterLimitEnabled": false
+  }
+}

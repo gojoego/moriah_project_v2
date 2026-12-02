@@ -49,6 +49,10 @@ test.describe("Signup", () => {
 
         await expect(page)
             .toHaveURL("/user_profile");
+
+        await expect(page.getByRole("heading", {
+            name: `Welcome back, ${testDisplayName}`,
+        })).toBeVisible();
     });
 
 });

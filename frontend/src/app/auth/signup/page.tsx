@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { signupUser } from "@/lib/api/auth";
 import { setToken } from "@/lib/auth";
+import { useAuth } from "@/hooks/useAuth";
 
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import { ROUTES } from "@/constants/routes";
 
 export default function SignupForm() {
     const router = useRouter();
+    const { refreshUser } = useAuth();
 
     const [displayName, setDisplayName] = useState("");
     const [email, setEmail] = useState("");
@@ -60,6 +62,7 @@ export default function SignupForm() {
             });
 
             setToken(data.token);
+            await refreshUser();
 
             router.push(ROUTES.PROFILE);
         } catch (err) {

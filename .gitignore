@@ -59,3 +59,7 @@ next-env.d.ts
 .terraform.tfstate.lock.info
 *.tfvars
 *.tfvars.json
+
+# CYC payload restored by the pinned project installer
+/.cyc/engine/
+/.agents/skills/cyc/
