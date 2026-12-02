@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "recipes": [
+    {
+      "id": "full-stack-lint",
+      "kind": "verification",
+      "description": "Run both ESLint suites for local feedback",
+      "covers": ["frontend/**", "backend/**"],
+      "command": "npm",
+      "args": ["run", "lint"],
+      "timeoutMs": 300000,
+      "expected": "Both ESLint commands exit successfully",
+      "effects": "Checks source without applying fixes",
+      "prerequisites": ["Install frontend and backend dependencies using the Node 20 line"],
+      "references": ["package.json", "frontend/package.json", "backend/package.json", ".github/workflows/ci.yml"]
+    }
+  ]
+}

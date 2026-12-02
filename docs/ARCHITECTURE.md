@@ -189,7 +189,7 @@ GitHub Actions provides automated validation, including:
 
 ## 11. Testing Strategy
 
-Current testing technologies include Jest and Supertest.
+Backend tests use Jest and Supertest. [Playwright](../frontend/playwright.config.ts) runs browser tests in Chromium, Firefox, and WebKit.
 
 The testing strategy covers:
 
@@ -199,7 +199,9 @@ The testing strategy covers:
 - Input validation
 - Application error handling
 
-Future improvements include expanded integration testing, isolated test databases, and end-to-end browser testing.
+The browser suite covers sign-up, login, logout, and support chat interactions, including resource requests and crisis messaging. Authentication uses a disposable local Supabase stack with seeded test data in the [Playwright workflow](../.github/workflows/playwright.yml). The chat specs mock API responses. See the [verification guide](context/verification.md#service-dependent-verification) for local prerequisites and the database reset behavior.
+
+Future improvements include broader integration and browser coverage.
 
 ## 12. Architectural Constraints
 

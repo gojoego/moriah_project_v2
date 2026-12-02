@@ -1,0 +1,51 @@
+# Verification
+
+Covers: .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows
+
+## Current view
+
+The [full-stack CI workflow](../../.github/workflows/ci.yml) still uses Node 20, which has reached end of life. Use that version when reproducing a result from the current CI configuration. From the repository root, `npm run check` is the quick local type and lint pass. The separate CYC commands give each check its own result.
+
+| CYC check | Existing command | Coverage and prerequisites |
+| --- | --- | --- |
+| Typecheck | `node .cyc/isolated-build.mjs typecheck` | Runs the existing `npm run typecheck` in a temporary source snapshot without local dotenv files or stale Next.js validators. Requires npm registry access. |
+| Lint | `npm run lint` | Frontend and backend ESLint rules. |
+| Backend tests | `npm run test` | Full backend Jest and Supertest suite. Supertest needs loopback socket binding. Existing fixtures and mocks cover database and email boundaries without service credentials. Use a shell without production environment variables. |
+| Build | `node .cyc/isolated-build.mjs` | Installs locked frontend and backend dependencies in a temporary source snapshot and runs the existing guarded Next.js and backend build. Requires npm registry and Google Fonts access. |
+
+### Credential-free local verification
+
+Run `node .cyc/isolated-build.mjs` for the build or add `typecheck` for the typecheck. Both read the current root package files, frontend and backend, and build guard using Git's tracked and non-ignored file list. The launcher copies working-tree contents, including staged and unstaged edits and new non-ignored files, and skips deleted files. The snapshot excludes dotenv files, common credential and tool configuration files, dependencies, and generated output. Selected inputs must be regular files without symlink components. Keep credentials out of regular source files.
+
+Each invocation uses a minimal environment, temporary home, and npm's standard cache shared between its two installs. The temporary snapshot, home, and cache are removed when the launcher exits normally or handles an interruption. The existing guard checks the snapshot before building and sets the localhost API URL. Sentry uploads belong to a separate credentialed environment.
+
+For the full onboarding suite, use a credential-free Git checkout containing the changes under verification. Lint and backend tests run in that checkout and use its installed dependencies. Install from the checked-in lockfiles when preparing that checkout.
+
+```sh
+npm ci
+npm --prefix frontend ci
+npm --prefix backend ci
+node .cyc/engine/bin/cyc.mjs onboard --verify
+```
+
+`npm run ci:local` uses `npm install` and invokes the raw build. Use the CYC commands above for credential-free verification.
+
+### Service-dependent verification
+
+- `npm run test:e2e` resets the local Supabase database at `127.0.0.1:54322` and loads `supabase/seed.e2e.sql` before starting Playwright. Use a disposable local Supabase stack, its container runtime, the Supabase CLI, `psql`, Playwright browser binaries, and isolated frontend and backend `.env.e2e` files with synthetic credentials. The [Playwright workflow](../../.github/workflows/playwright.yml) defines the environment and covers Chromium, Firefox and WebKit. Playwright can reuse servers on ports 3000 and 4000 outside CI. Keep both ports free before the run, or use CI mode to prevent server reuse.
+- [CodeQL](../../.github/workflows/codeql.yml) runs in GitHub Actions and publishes security results with `security-events: write`. [Backend deployment](../../.github/workflows/deploy-backend.yml) uses Fly.io credentials and is outside CYC verification.
+- Keep production database URLs, real accounts, deployment credentials and populated dotenv files out of verification. Follow [SECURITY.md](../../SECURITY.md) for test data and credential handling.
+
+### Codex hooks
+
+`.codex/hooks.json` declares `UserPromptSubmit` and `Stop`. Run `node .cyc/engine/bin/cyc.mjs onboard` for read-only installation and live host observations. After reviewing and trusting the project hooks in Codex, start a fresh session and verify prompt and completion observations separately. Run `node .cyc/engine/bin/cyc.mjs onboard --verify` from a credential-free checkout to execute the configured checks and record diagnostics.
+
+**Known upstream limitation in CYC 0.11.0.** Project delivery mode injects the session ID but omits the per-request token required by native onboarding. The project observed live `UserPromptSubmit` through the injected project-formatting context and matching prompt timestamp in the session state. The maintainer independently confirmed successful `Stop` execution through the matching runtime state. These observations establish that both hooks ran. Native onboarding additionally requires the injected token and the accepted Stop decision for the same request and configuration.
+
+A passing verification receipt attests to the configured commands on the covered source and configuration. Native onboarding can still exit 1 with `request-token-required` in a trusted project-mode session or `host-required` in a standalone verification checkout. The documented post-turn check uses the same request's injected token after Stop accepts the reply and before another prompt replaces its state. Default CYC delivery mode injects the token and applies its own reply and review-packet rules. The native check and verification receipt are bound to configuration, so observations collected in default mode cannot certify project mode after switching back.
+
+Revisit this limitation when an upstream CYC release exposes a supported request identity in project delivery mode, or when native readiness becomes an integration requirement. Qualify the candidate in a trusted Codex session with project delivery enabled. Confirm the prompt identity, the accepted Stop for the same request, the current verification receipt, and the CLI exit code.
+
+## Lessons
+
+- 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.
