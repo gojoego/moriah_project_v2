@@ -13,13 +13,24 @@ The [full-stack CI workflow](../../.github/workflows/ci.yml) still uses Node 20,
 | Backend tests | `npm run test` | Full backend Jest and Supertest suite. Supertest needs loopback socket binding. Existing fixtures and mocks cover database and email boundaries without service credentials. Use a shell without production environment variables. |
 | Build | `node .cyc/isolated-build.mjs` | Installs locked frontend and backend dependencies in a temporary source snapshot and runs the existing guarded Next.js and backend build. Requires npm registry and Google Fonts access. |
 
+### Fresh-clone CYC setup
+
+From the repository root, restore the ignored CYC engine and skills before opening the first Codex session for the clone or running onboarding.
+
+```sh
+npx cyc-stack@0.11.0 init --hosts codex --dry-run
+npx cyc-stack@0.11.0 init --hosts codex
+```
+
+Review the dry run before installing. The installer uses the committed ownership manifest to preserve project configuration and recognize the existing hooks. After installation, open Codex and review the hooks through its normal trust controls. The hooks need the restored engine, and the application dependency installs below do not restore it.
+
 ### Credential-free local verification
 
 Run `node .cyc/isolated-build.mjs` for the build or add `typecheck` for the typecheck. Both read the current root package files, frontend and backend, and build guard using Git's tracked and non-ignored file list. The launcher copies working-tree contents, including staged and unstaged edits and new non-ignored files, and skips deleted files. The snapshot excludes dotenv files, common credential and tool configuration files, dependencies, and generated output. Selected inputs must be regular files without symlink components. Keep credentials out of regular source files.
 
-Each invocation uses a minimal environment, temporary home, and npm's standard cache shared between its two installs. The temporary snapshot, home, and cache are removed when the launcher exits normally or handles an interruption. The existing guard checks the snapshot before building and sets the localhost API URL. Sentry uploads belong to a separate credentialed environment.
+Each invocation uses a minimal environment, temporary home, and npm's standard cache shared between its two installs. The launcher removes these temporary files on completion. On interruption, it attempts to terminate the process tree first. If termination fails, it reports the retained directory for cleanup after the child processes have stopped. The existing guard checks the snapshot before building and sets the localhost API URL. Sentry uploads belong to a separate credentialed environment.
 
-For the full onboarding suite, use a credential-free Git checkout containing the changes under verification. Lint and backend tests run in that checkout and use its installed dependencies. Install from the checked-in lockfiles when preparing that checkout.
+For the full onboarding suite, use a credential-free Git checkout containing the changes under verification and complete the [CYC setup above](#fresh-clone-cyc-setup). Lint and backend tests run in that checkout and use its installed dependencies. Install from the checked-in lockfiles when preparing that checkout.
 
 ```sh
 npm ci

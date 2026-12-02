@@ -19,17 +19,26 @@ const excludedFiles = /^(?:\.env.*|.*\.env(?:\..*)?|\.npmrc|\.yarnrc(?:\.yml)?|\
 const windows = process.platform === 'win32';
 let child;
 let interrupted;
+let treeTerminationFailed = false;
 
 function interrupt(signal) {
+  if (interrupted) return;
   interrupted = signal;
   if (!child?.pid) return;
-  if (windows) child.kill(signal);
-  else {
-    try {
+  try {
+    if (windows) {
+      // Wait for taskkill before handling the wrapper's close event.
+      execFileSync(join(process.env.SystemRoot, 'System32', 'taskkill.exe'), [
+        '/pid', String(child.pid), '/t', '/f',
+      ], { stdio: 'ignore', windowsHide: true, timeout: 10_000 });
+    } else {
       process.kill(-child.pid, signal);
-    } catch (error) {
-      if (error.code !== 'ESRCH') throw error;
     }
+  } catch (error) {
+    if (!windows && error.code === 'ESRCH') return;
+    treeTerminationFailed = true;
+    console.error(`Could not terminate the isolated process tree: ${error.message}`);
+    child.kill(signal);
   }
 }
 
@@ -100,7 +109,11 @@ try {
   console.error(`Isolated ${check} failed: ${error.message}`);
   process.exitCode = interrupted === 'SIGINT' ? 130 : interrupted === 'SIGTERM' ? 143 : 1;
 } finally {
-  rmSync(temporary, { recursive: true, force: true, maxRetries: 3 });
+  if (treeTerminationFailed) {
+    console.error(`Retained ${temporary}. Remove it after confirming the child processes have stopped.`);
+  } else {
+    rmSync(temporary, { recursive: true, force: true, maxRetries: 3 });
+  }
   process.off('SIGINT', interrupt);
   process.off('SIGTERM', interrupt);
 }
