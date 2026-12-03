@@ -11,7 +11,7 @@
       "timeoutMs": 300000,
       "expected": "Both ESLint commands exit successfully",
       "effects": "Checks source without applying fixes",
-      "prerequisites": ["Install frontend and backend dependencies using the Node 20 line"],
+      "prerequisites": ["Install frontend and backend dependencies using Node.js 24 LTS"],
       "references": ["package.json", "frontend/package.json", "backend/package.json", ".github/workflows/ci.yml"]
     }
   ]

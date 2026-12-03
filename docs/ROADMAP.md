@@ -65,7 +65,7 @@ Status: In progress
 - [ ] Maintain AI agent instructions
 - [ ] Establish architecture decision records
 - [ ] Improve local development setup
-- [ ] Migrate to Node.js 24 LTS. Validate lockfile installs, guarded builds, backend tests, the Playwright matrix, and the backend Docker image before aligning local development, GitHub Actions, and Fly.io build and runtime pins.
+- [ ] Complete the hosted Node.js 24 LTS rollout. Verify the GitHub Actions checks, Vercel build and functions, and Fly.io health after release.
 - [ ] Standardize pull request documentation
 - [ ] Implement infrastructure as code using Terraform
 - [ ] Improve deployment automation

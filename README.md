@@ -56,6 +56,8 @@ See [Architecture Documentation](docs/ARCHITECTURE.md) for additional details.
 
 ## Development Setup
 
+Use Node.js 24 LTS. With nvm, run `nvm install` and `nvm use` from the repository root. Use `npm ci` in the root, frontend, and backend to install from the checked-in lockfiles.
+
 Refer to the frontend and backend configuration files for dependencies, environment variables, and development commands.
 
 Never commit credentials or populated environment files.

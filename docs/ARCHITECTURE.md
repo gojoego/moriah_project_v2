@@ -29,7 +29,7 @@ Responsibilities:
 
 ### Backend
 
-- Node.js
+- Node.js 24 LTS
 - Express
 - TypeScript
 - Zod
