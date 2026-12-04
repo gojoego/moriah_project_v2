@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
+import { sentryPrivacy } from "./sentry-privacy";
 
 Sentry.init({
 	dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
@@ -6,10 +7,10 @@ Sentry.init({
 	enabled: process.env.NODE_ENV === "production",
 	environment: process.env.NODE_ENV,
 
-	tracesSampleRate: 0.1,
-	enableLogs: true,
-
-	dataCollection: {},
+	...sentryPrivacy,
+	replaysSessionSampleRate: 0,
+	replaysOnErrorSampleRate: 0,
+	transportOptions: { fetchOptions: { credentials: "omit" } },
 });
 
 export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

@@ -1,6 +1,6 @@
 # Verification
 
-Covers: .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows
+Covers: .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*
 
 ## Current view
 
@@ -10,7 +10,7 @@ The [CI workflow](../../.github/workflows/ci.yml) runs Full Stack CI on pull req
 | --- | --- | --- |
 | Typecheck | `node .cyc/isolated-build.mjs typecheck` | Runs the existing `npm run typecheck` in a temporary source snapshot without local dotenv files or stale Next.js validators. Requires npm registry access. |
 | Lint | `npm run lint` | Frontend and backend ESLint rules. |
-| Backend tests | `npm run test` | Full backend Jest and Supertest suite. Supertest needs loopback socket binding. Existing fixtures and mocks cover database and email boundaries without service credentials. Use a shell without production environment variables. |
+| Backend and Sentry tests | `npm run test` | Full backend Jest and Supertest suite. Supertest needs loopback socket binding. Existing fixtures and mocks cover database and email boundaries without service credentials. Use a shell without production environment variables. |
 | Build | `node .cyc/isolated-build.mjs` | Installs locked frontend and backend dependencies in a temporary source snapshot and runs the existing guarded Next.js and backend build. Requires npm registry and Google Fonts access. |
 
 ### Fresh-clone CYC setup
@@ -30,7 +30,7 @@ Run `node .cyc/isolated-build.mjs` for the build or add `typecheck` for the type
 
 Each invocation uses a minimal environment, temporary home, and npm's standard cache shared between its two installs. The launcher removes these temporary files on completion. On interruption, it attempts to terminate the process tree first. If termination fails, it reports the retained directory for cleanup after the child processes have stopped. The existing guard checks the snapshot before building and sets the localhost API URL. Sentry uploads belong to a separate credentialed environment.
 
-For the full onboarding suite, use a credential-free Git checkout containing the changes under verification and complete the [CYC setup above](#fresh-clone-cyc-setup). Lint and backend tests run in that checkout and use its installed dependencies. Install from the checked-in lockfiles when preparing that checkout.
+For the full onboarding suite, use a credential-free Git checkout containing the changes under verification and complete the [CYC setup above](#fresh-clone-cyc-setup). Lint and repository tests run in that checkout and use its installed dependencies. Install from the checked-in lockfiles when preparing that checkout.
 
 ```sh
 npm ci
@@ -57,6 +57,14 @@ node .cyc/engine/bin/cyc.mjs onboard --verify
 A passing verification receipt attests to the configured commands on the covered source and configuration. Native onboarding can still exit 1 with `request-token-required` in a trusted project-mode session or `host-required` in a standalone verification checkout. The documented post-turn check uses the same request's injected token after Stop accepts the reply and before another prompt replaces its state. Default CYC delivery mode injects the token and applies its own reply and review-packet rules. The native check and verification receipt are bound to configuration, so observations collected in default mode cannot certify project mode after switching back.
 
 Revisit this limitation when an upstream CYC release exposes a supported request identity in project delivery mode, or when native readiness becomes an integration requirement. Qualify the candidate in a trusted Codex session with project delivery enabled. Confirm the prompt identity, the accepted Stop for the same request, the current verification receipt, and the CLI exit code.
+
+### Frontend Sentry privacy
+
+The browser, Next.js Node server, and edge Sentry 11 initializers share an error-only policy. Automatic sensitive collection is disabled. The transport reconstructs exception envelopes with a generic message, standard error type, release metadata when available, and recognized compiled chunk locations (including Next.js SDK-normalized server and edge paths) and their matching source-map debug IDs. It drops attachments and all other envelope types. Performance traces, distributed trace propagation, breadcrumbs, structured logs, and replay are intentionally disabled. Rich exception messages and full stack frames are unavailable. The backend Sentry policy is separate.
+
+From the repository root on Node 24, run `npm run test:sentry-privacy` after installing locked frontend dependencies. The root `npm test` runs it after backend Jest, so the existing CYC `backend-test` command also runs it. The Node test uses an ephemeral loopback receiver. Edge and browser SDK entrypoints use synthetic fetch receivers under Node. Each fixture runs in a separate child with a minimal environment, and an assertion failure yields a nonzero exit.
+
+The test verifies that outgoing Sentry envelopes contain a sanitized exception, a compiled chunk location and matching debug ID, without synthetic sensitive values or non-error telemetry. It does not verify hosted ingestion, alerting, or source-map symbolication. Full Stack CI already invokes root `npm test` after installing both dependency trees, so it picks up this check once without a workflow change. Keep it in that job. If Jest is split into a separate CI command later, add `npm run test:sentry-privacy` as its own step there.
 
 ## Lessons
 
