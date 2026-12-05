@@ -7,14 +7,22 @@ export async function fetchPosts(limit?: number) {
 
     const url = limit ? `${baseUrl}?limit=${limit}` : baseUrl;
 
-    const res = await fetch(url);
+    const res = await fetch(url, { cache: "no-store" });
 
     return handleResponse<Post[]>(res);
 }
 
 export async function fetchPostById(id:string): Promise<Post> {
-    const res = await fetch(`${API_BASE_URL}/api/posts/${id}`);
+    const res = await fetch(`${API_BASE_URL}/api/posts/${id}`, { cache: "no-store" });
 
+    return handleResponse<Post>(res);
+}
+
+export async function fetchMyPostById(id: string): Promise<Post> {
+    const res = await fetch(`${API_BASE_URL}/api/posts/me/${id}`, {
+        cache: "no-store",
+        headers: getAuthHeaders(),
+    });
     return handleResponse<Post>(res);
 }
 

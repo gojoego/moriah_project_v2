@@ -39,6 +39,7 @@ export function PostCard({
 				</h2>
 				<Link
 					href={`/posts/${post.id}`}
+					prefetch={false}
 					aria-label={`Read story about ${post.deceased_name}`}
 					className="
 						flex
