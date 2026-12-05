@@ -60,25 +60,21 @@ export async function getPostsByAuthorId(id: string): Promise<Post[]> {
     return result.rows;
 }
 
-export async function getPostsById(id: string){
-    const result = await pool.query(
-        `
-        SELECT
-            p.id,
-            p.author_id,
-            p.deceased_name,
-            p.background,
-            p.content,
-            p.status,
-            p.created_at,
-            u.display_name AS author_name
-        FROM posts p 
-        LEFT JOIN users u ON p.author_id = u.id
-        WHERE p.id = $1
-        `,
-        [id]
-    );
-    
+const postDetail = `
+    SELECT p.id, p.author_id, p.deceased_name, p.background, p.content,
+           p.status, p.created_at, u.display_name AS author_name
+    FROM posts p
+    LEFT JOIN users u ON p.author_id = u.id
+    WHERE p.id = $1
+`;
+
+export async function getPublishedPostById(id: string): Promise<Post | undefined> {
+    const result = await pool.query<Post>(`${postDetail} AND p.status = 'published'`, [id]);
+    return result.rows[0];
+}
+
+export async function getOwnedPostById(id: string, actorId: string): Promise<Post | undefined> {
+    const result = await pool.query<Post>(`${postDetail} AND p.author_id = $2`, [id, actorId]);
     return result.rows[0];
 }
 
@@ -110,7 +106,8 @@ export async function insertPost(
 }
 
 export async function updatePost(
-    postId: string, 
+    postId: string,
+    actorId: string,
     data: {
         deceased_name?: string;
         background?: string;
@@ -137,13 +134,13 @@ export async function updatePost(
         values.push(data.background);
     }
 
-    values.push(postId);
+    values.push(postId, actorId);
 
     const query = 
         `
         UPDATE posts 
         SET ${fields.join(", ")}
-        WHERE id = $${index}
+        WHERE id = $${index} AND author_id = $${index + 1}
         RETURNING *
         `;       
 
@@ -152,14 +149,14 @@ export async function updatePost(
     return result.rows[0] ?? null;
 }
 
-export async function deletePost(id: string) {
+export async function deletePost(id: string, actorId: string) {
     const result = await pool.query(
         `
         DELETE FROM posts
-        WHERE id = $1
+        WHERE id = $1 AND author_id = $2
         RETURNING *
         `,
-        [id]
+        [id, actorId]
     )
 
     return result.rows[0] ?? null;

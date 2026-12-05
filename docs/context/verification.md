@@ -66,6 +66,8 @@ From the repository root on Node 24, run `npm run test:sentry-privacy` after ins
 
 The test verifies that outgoing Sentry envelopes contain a sanitized exception, a compiled chunk location and matching debug ID, without synthetic sensitive values or non-error telemetry. It does not verify hosted ingestion, alerting, or source-map symbolication. Full Stack CI already invokes root `npm test` after installing both dependency trees, so it picks up this check once without a workflow change. Keep it in that job. If Jest is split into a separate CI command later, add `npm run test:sentry-privacy` as its own step there.
 
+The MA-001 post access regression runs with root npm test. See [Post access](post-access.md) for the optional disposable PostgreSQL mode and its fixture boundary.
+
 ## Lessons
 
 - 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.

@@ -5,6 +5,7 @@ import {
     deletePostController,
     getAllPostsController, 
     getMyPostsController,
+    getMyPostByIdController,
     getPostsByIdController,
     updatePostController
 } from "../../controllers/postsController";
@@ -16,6 +17,7 @@ const router = Router();
 router.get("/", getAllPostsController);
 
 router.get("/me", authMiddleware, getMyPostsController);
+router.get("/me/:id", authMiddleware, getMyPostByIdController);
 
 router.get("/:id", getPostsByIdController);
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { fetchPostById, updatePostById } from "@/lib/api/posts";
+import { fetchMyPostById, updatePostById } from "@/lib/api/posts";
 import { ErrorMessage } from "@/components/ui/ErrorMessage";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/constants/routes";
@@ -33,7 +33,7 @@ export default function EditPostPage() {
             setSubmitError(null);
 
             try {
-                const post = await fetchPostById(postId);
+                const post = await fetchMyPostById(postId);
 
                 if (!isCurrent) return;
 
@@ -92,7 +92,7 @@ export default function EditPostPage() {
                 background: background.trim(),
             });
 
-            router.push(`/posts/${updatedPost.id}`);
+            router.push(updatedPost.status === "published" ? `/posts/${updatedPost.id}` : ROUTES.PROFILE);
         } catch (error) {
             if (error instanceof Error) {
                 if (

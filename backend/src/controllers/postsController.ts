@@ -8,7 +8,8 @@ import {
     createPostService,
     deletePostService,
     getAllPostsService,
-    getMyPostsService, 
+    getMyPostsService,
+    getMyPostByIdService,
     getPostsByIdService, 
     updatePostService
 } from "../services/postsService";
@@ -30,6 +31,7 @@ export async function getAllPostsController(
     res: Response,
     next: NextFunction
 ) {
+    res.set("Cache-Control", "no-store");
     const parsed = paginationSchema.safeParse(req.query);
 
     if (!parsed.success) {
@@ -81,6 +83,7 @@ export async function getPostsByIdController(
     res: Response,
     next: NextFunction    
 ) {
+    res.set("Cache-Control", "no-store");
     try {
         const parsed = postIdParamsSchema.safeParse(req.params);
 
@@ -100,6 +103,23 @@ export async function getPostsByIdController(
             });
         }
 
+        return res.status(200).json(post);
+    } catch (error) {
+        next(error);
+    }
+}
+
+export async function getMyPostByIdController(req: AuthRequest, res: Response, next: NextFunction) {
+    res.set("Cache-Control", "no-store");
+    const parsed = postIdParamsSchema.safeParse(req.params);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid post id" });
+
+    const actorId = req.user?.id;
+    if (!actorId) return res.status(401).json({ error: "Unauthorized" });
+
+    try {
+        const post = await getMyPostByIdService(parsed.data.id, actorId);
+        if (!post) return res.status(404).json({ error: "Post not found" });
         return res.status(200).json(post);
     } catch (error) {
         next(error);

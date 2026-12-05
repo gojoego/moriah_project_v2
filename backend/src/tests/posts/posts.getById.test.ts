@@ -1,11 +1,161 @@
+import { randomUUID } from "node:crypto";
+import { Client } from "pg";
 import request from "supertest";
 import app from "../../app";
+import { pool } from "../../db";
+import { signToken } from "../../utils/jwt";
 
-describe.skip("GET /api/posts/:id", () => {
-  it("returns a post by id", async () => {
-    const res = await request(app).get("/api/posts/123");
+jest.mock("../../db", () => ({ pool: { query: jest.fn() } }));
 
-    expect(res.status).toBe(200);
-    expect(res.body.id).toBe("123");
-  });
+describe("Post visibility and ownership", () => {
+    const owner = randomUUID();
+    const other = randomUUID();
+    const published = randomUUID();
+    const draft = randomUUID();
+    const hidden = randomUUID();
+    const anonymous = randomUUID();
+    const missing = randomUUID();
+    const notFound = { error: "Post not found" };
+    const query = jest.mocked(pool.query as (sql: string, values?: unknown[]) => Promise<{ rows: object[] }>);
+    const port = process.env.MA001_TEST_DB_PORT;
+    // The opt-in runner uses a disposable container and connection-local tables.
+    // Never inherit an application database URL or PostgreSQL credentials.
+    const db = port ? new Client({
+        host: "127.0.0.1", port: Number(port), database: "postgres",
+        user: "postgres", password: "local-synthetic-only", ssl: false,
+    }) : undefined;
+
+    function authorization(id: string, role: "user" | "admin" = "user") {
+        return `Bearer ${signToken({ id, role, email: "synthetic@example.invalid" })}`;
+    }
+
+    beforeAll(async () => {
+        if (!db) return;
+        await db.connect();
+        await db.query(`
+            CREATE TEMP TABLE users (id uuid PRIMARY KEY, display_name text);
+            CREATE TEMP TABLE posts (
+                id uuid PRIMARY KEY, author_id uuid REFERENCES users(id),
+                deceased_name text, background text, content text, status text,
+                created_at timestamptz DEFAULT now()
+            );
+        `);
+        await db.query("INSERT INTO users VALUES ($1, 'Synthetic author')", [owner]);
+    });
+
+    afterAll(async () => { await db?.end(); });
+
+    beforeEach(async () => {
+        query.mockReset();
+        if (db) {
+            await db.query("BEGIN");
+            for (const [id, actor, status] of [
+                [published, owner, "published"], [draft, owner, "draft"],
+                [hidden, owner, "hidden"], [anonymous, null, "published"],
+            ]) {
+                await db.query(
+                    "INSERT INTO posts (id, author_id, status, content) VALUES ($1, $2, $3, 'Synthetic remembrance')",
+                    [id, actor, status],
+                );
+            }
+            query.mockImplementation((sql, values) => db.query(sql, values));
+        }
+    });
+
+    afterEach(async () => { if (db) await db.query("ROLLBACK"); });
+
+    function mockRows(...rows: object[]) {
+        if (!db) query.mockResolvedValueOnce({ rows });
+    }
+
+    it.each([[published, owner], [anonymous, null]])("returns a published post with a nullable author", async (id, actor) => {
+        mockRows({ id, author_id: actor, status: "published" });
+        const response = await request(app).get(`/api/posts/${id}`);
+        expect(response.status).toBe(200);
+        expect(response.body).toMatchObject({ id, author_id: actor, status: "published" });
+        expect(response.headers["cache-control"]).toBe("no-store");
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("AND p.status = 'published'"), [id]);
+    });
+
+    it.each([draft, hidden, missing])("returns the same public 404 without content or metadata", async (id) => {
+        for (const actor of [undefined, other, owner]) {
+            mockRows();
+            const req = request(app).get(`/api/posts/${id}`);
+            if (actor) req.set("Authorization", authorization(actor));
+            const response = await req;
+            expect(response.status).toBe(404);
+            expect(response.body).toEqual(notFound);
+            expect(response.headers["cache-control"]).toBe("no-store");
+            expect(query).toHaveBeenLastCalledWith(expect.stringContaining("AND p.status = 'published'"), [id]);
+        }
+    });
+
+    it("stops serving a previously published post after withdrawal", async () => {
+        mockRows({ id: published, status: "published" });
+        expect((await request(app).get(`/api/posts/${published}`)).status).toBe(200);
+        await db?.query("UPDATE posts SET status = 'hidden' WHERE id = $1", [published]);
+        mockRows();
+        const response = await request(app).get(`/api/posts/${published}`);
+        expect(response.status).toBe(404);
+        expect(response.body).toEqual(notFound);
+        expect(response.headers["cache-control"]).toBe("no-store");
+    });
+
+    it("allows only the owner to load a draft through the private detail route", async () => {
+        const path = `/api/posts/me/${draft}`;
+        expect((await request(app).get(path)).status).toBe(401);
+        mockRows();
+        expect((await request(app).get(path).set("Authorization", authorization(other))).status).toBe(404);
+        expect(query).toHaveBeenLastCalledWith(expect.stringContaining("AND p.author_id = $2"), [draft, other]);
+        mockRows({ id: draft, status: "draft" });
+        const response = await request(app).get(path).set("Authorization", authorization(owner));
+        expect(response.status).toBe(200);
+        expect(response.body).toMatchObject({ id: draft, status: "draft" });
+        expect(response.headers["cache-control"]).toBe("no-store");
+    });
+
+    it("allows owner updates and deletes with ownership bound to each SQL statement", async () => {
+        const path = `/api/posts/${draft}`;
+        const auth = authorization(owner);
+        mockRows({ id: draft, content: "Updated synthetic remembrance" });
+        const updated = await request(app).put(path).set("Authorization", auth)
+            .send({ content: "Updated synthetic remembrance" });
+        expect(updated.status).toBe(200);
+        expect(updated.body.content).toBe("Updated synthetic remembrance");
+        expect(query).toHaveBeenLastCalledWith(expect.stringContaining("WHERE id = $2 AND author_id = $3"),
+            ["Updated synthetic remembrance", draft, owner]);
+        mockRows({ id: draft });
+        expect((await request(app).delete(path).set("Authorization", auth)).status).toBe(204);
+        expect(query).toHaveBeenLastCalledWith(expect.stringContaining("WHERE id = $1 AND author_id = $2"), [draft, owner]);
+        if (db) expect((await db.query("SELECT id FROM posts WHERE id = $1", [draft])).rows).toEqual([]);
+    });
+
+    it.each([[published, 403], [hidden, 404], [anonymous, 403]])("rejects unrelated owner writes without changing the row", async (id, status) => {
+        for (const method of ["put", "delete"] as const) {
+            mockRows();
+            if (!db) query.mockResolvedValueOnce({ rows: status === 403 ? [{ id }] : [] });
+            const req = request(app)[method](`/api/posts/${id}`).set("Authorization", authorization(other));
+            if (method === "put") req.send({ content: "Unauthorized change", author_id: other });
+            expect((await req).status).toBe(status);
+            expect(query).toHaveBeenCalledWith(expect.stringContaining("AND author_id ="),
+                method === "put" ? ["Unauthorized change", id, other] : [id, other]);
+        }
+        if (db) {
+            expect((await db.query("SELECT content, author_id FROM posts WHERE id = $1", [id])).rows)
+                .toEqual([{ content: "Synthetic remembrance", author_id: id === anonymous ? null : owner }]);
+        }
+    });
+
+    it("preserves explicitly authorized admin list and deletion", async () => {
+        const adminPath = `/api/admin/posts/${hidden}`;
+        expect((await request(app).delete(adminPath).set("Authorization", authorization(other))).status).toBe(403);
+        const auth = authorization(other, "admin");
+        mockRows({ id: hidden, status: "hidden" });
+        const list = await request(app).get("/api/admin/posts").set("Authorization", auth);
+        expect(list.status).toBe(200);
+        expect(list.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: hidden, status: "hidden" })]));
+        mockRows({ id: hidden });
+        expect((await request(app).delete(adminPath).set("Authorization", auth)).status).toBe(200);
+        if (db) expect((await db.query("SELECT id FROM posts WHERE id = $1", [hidden])).rows).toEqual([]);
+    });
 });
