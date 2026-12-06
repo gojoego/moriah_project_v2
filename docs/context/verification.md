@@ -68,6 +68,9 @@ The test verifies that outgoing Sentry envelopes contain a sanitized exception, 
 
 The MA-001 post access regression runs with root npm test. See [Post access](post-access.md) for the optional disposable PostgreSQL mode and its fixture boundary.
 
+
+For database permission and verified TLS regressions, see the disposable PostgreSQL procedure in [Database access](database-access.md#local-verification). Root npm test also checks production DSN and CA validation without external services.
+
 ## Lessons
 
 - 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.
