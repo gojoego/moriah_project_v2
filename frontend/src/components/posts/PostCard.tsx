@@ -37,26 +37,28 @@ export function PostCard({
 				>
 					{post.deceased_name}
 				</h2>
-				<Link
-					href={`/posts/${post.id}`}
-					prefetch={false}
-					aria-label={`Read story about ${post.deceased_name}`}
-					className="
-						flex
-						h-10
-						w-10
-						shrink-0
-						items-center
-						justify-center
-						rounded-full
-						bg-background
-						text-foreground
-						transition-opacity
-						hover:opacity-80
-					"
-				>
-					→
-				</Link>					
+				{post.status === "published" && (
+					<Link
+						href={`/posts/${post.id}`}
+						prefetch={false}
+						aria-label={`Read story about ${post.deceased_name}`}
+						className="
+							flex
+							h-10
+							w-10
+							shrink-0
+							items-center
+							justify-center
+							rounded-full
+							bg-background
+							text-foreground
+							transition-opacity
+							hover:opacity-80
+						"
+					>
+						→
+					</Link>
+				)}
 			</div>
 
 			<p 

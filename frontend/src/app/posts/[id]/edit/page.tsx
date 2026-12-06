@@ -18,6 +18,7 @@ export default function EditPostPage() {
     const [deceased_name, setDeceasedName] = useState("");
     const [background, setBackground] = useState("");
     const [content, setContent] = useState("");
+    const [isPublished, setIsPublished] = useState(false);
 
     const [loadError, setLoadError] = useState<string | null>(null);
     const [submitError, setSubmitError] = useState<string | null>(null);
@@ -40,6 +41,7 @@ export default function EditPostPage() {
                 setDeceasedName(post.deceased_name);
                 setBackground(post.background ?? "");
                 setContent(post.content);
+                setIsPublished(post.status === "published");
             } catch (error) {
                 if (!isCurrent) return;
 
@@ -224,7 +226,7 @@ export default function EditPostPage() {
                         type="button"
                         variant="outline"
                         disabled={isSubmitting}
-                        onClick={() => router.push(`/posts/${postId}`)}
+                        onClick={() => router.push(isPublished ? `/posts/${postId}` : ROUTES.PROFILE)}
 
                     >
                         Cancel
