@@ -4,10 +4,10 @@ Covers: backend/src/routes/posts/index.ts, backend/src/controllers/postsControll
 
 ## Current view
 
-Public post lists and detail queries filter on published status, including published posts whose author is null. A valid ID for a draft, hidden or missing post returns the same public 404, regardless of the Authorization header. Public reads set no-store at Express and fetch without caching in Next.js. Post card detail links disable prefetch. This governs future application responses and cannot recall content already rendered, downloaded or held by another service.
+Public post lists and detail queries filter on published status, including published posts whose author is null. A valid ID for a draft, hidden or missing post returns the same public 404, regardless of the Authorization header. Public reads set no-store at Express and fetch without caching in Next.js. Published post card detail links disable prefetch. Unpublished cards omit the public detail link and retain the owner edit action. Cancel in the editor returns to public detail for a published post and to the profile for a draft or hidden post. This governs future application responses and cannot recall content already rendered, downloaded or held by another service.
 
 Owners load a single post for editing through the authenticated /api/posts/me/:id route. Its SQL binds the actor and post ID. Owner updates and deletes bind both values in the mutation itself. If no row changes, a published matching ID gets the existing 403 and other cases get 404. Admin list and deletion remain independent under the admin role guard.
 
-The backend Jest suite exercises routes and SQL contracts with synthetic records. Set MA001_TEST_DB_PORT only for a disposable PostgreSQL instance bound to loopback with synthetic credentials. The optional database mode executes the same tests with connection-local temporary tables. Existing databases are outside this verification.
+The backend Jest suite exercises routes and SQL contracts with synthetic records. Set MA001_TEST_DB_PORT to the mapped port of a disposable PostgreSQL instance on 127.0.0.1. The fixture uses database postgres, username postgres, and synthetic password local-synthetic-only. Run `npm --prefix backend test -- --runInBand posts.getById.test.ts` with Node 24. It does not read DATABASE_URL. Never use the fixture with production or any database containing real user information. The optional database mode executes the same tests with connection-local temporary tables. Existing databases are outside this verification.
 
 ## Lessons

@@ -59,7 +59,7 @@ Responsibilities:
 - Database constraints and indexes
 - Schema management through migrations
 
-Database access is managed by the backend. Privileged database credentials must not be exposed to the frontend.
+Database access is managed by the backend. Privileged database credentials must not be exposed to the frontend. Express connects with pg and owns end-user authorization. See [Database access](context/database-access.md) for the shared runtime role, SQL grants, TLS requirements and hosted rollout.
 
 ### Transactional Email
 
