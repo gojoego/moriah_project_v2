@@ -69,7 +69,7 @@ The test verifies that outgoing Sentry envelopes contain a sanitized exception, 
 The MA-001 post access regression runs with root npm test. See [Post access](post-access.md) for the optional disposable PostgreSQL mode and its fixture boundary.
 
 
-For database permission and verified TLS regressions, see the disposable PostgreSQL procedure in [Database access](database-access.md#local-verification). Root npm test also checks production DSN and CA validation without external services.
+For database permission and verified TLS regressions, see the disposable PostgreSQL procedure in [Database access](database-access.md#local-verification). Root npm test also checks readiness routing, pool timeouts, and production and fixture DSN validation without external services. Run the focused suites with `npm --prefix backend test -- --runInBand health.test.ts connection.test.ts`. Both suites existed at the implementation run start and are used as the baseline proof selectors.
 
 ## Lessons
 

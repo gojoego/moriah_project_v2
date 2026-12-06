@@ -20,7 +20,7 @@ primary_region = 'dfw'
     interval = '15s'
     method = 'GET'
     timeout = '5s'
-    path = '/health'
+    path = '/ready'
 
 [[vm]]
   memory = '256mb'

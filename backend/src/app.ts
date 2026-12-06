@@ -10,6 +10,7 @@ import admin from "./routes/admin";
 import resource from "./routes/resource/";
 import chat from "./routes/chat";
 import { requestIdMiddleware } from "./middleware/requestId";
+import { isDatabaseReady } from "./db";
 import { requestLogger } from "./middleware/requestLogger";
 
 const allowedOrigins =  new Set([
@@ -39,6 +40,12 @@ app.get("/health", (_req, res) => {
         status: "ok", 
         timeStamp: new Date().toISOString(),
     });
+});
+
+app.get("/ready", async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    const ready = await isDatabaseReady();
+    return res.status(ready ? 200 : 503).json({ status: ready ? "ready" : "unavailable" });
 });
 
 app.disable("x-powered-by");
@@ -91,7 +98,7 @@ app.use(
             });
         }
 
-        console.error(error);
+        console.error("Unhandled application request error");
 
         return res.status(500).json({
             error: "Internal server error",
