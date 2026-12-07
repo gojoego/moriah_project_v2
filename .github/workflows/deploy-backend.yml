@@ -18,16 +18,34 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      FLY_APP: moriah-project-api
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
 
       - name: Setup Flyctl
         uses: superfly/flyctl-actions/setup-flyctl@master
 
-      - name: Deploy backend
-        working-directory: backend
-        run: flyctl deploy --remote-only
+      - name: Check required Fly secret names
+        shell: bash
+        run: flyctl secrets list --app "$FLY_APP" --json 2>/dev/null | node backend/scripts/deployment-check.mjs secrets
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      - name: Deploy backend
+        working-directory: backend
+        run: flyctl deploy --remote-only --app "$FLY_APP"
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+
+      - name: Check deployed backend
+        run: node backend/scripts/deployment-check.mjs smoke "https://$FLY_APP.fly.dev"

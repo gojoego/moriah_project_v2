@@ -19,7 +19,8 @@
 
     "typecheck": "cd frontend && npm run typecheck && cd ../backend && npm run typecheck",
 
-    "test": "npm --prefix backend test && npm run test:sentry-privacy",
+    "test": "npm --prefix backend test && npm run test:sentry-privacy && npm run test:deployment",
+    "test:deployment": "node --test backend/scripts/deployment-check.test.mjs",
     "test:sentry-privacy": "node --test frontend/scripts/sentry-privacy.test.mjs",
 
     "e2e:db:reset": "supabase db reset --local && psql \"postgresql://postgres:postgres@127.0.0.1:54322/postgres\" -f supabase/seed.e2e.sql",
