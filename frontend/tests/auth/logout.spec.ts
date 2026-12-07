@@ -24,17 +24,23 @@ test.describe('Logout', () => {
         await expect(page)
             .toHaveURL('/user_profile');
 
-        await page.getByRole('button', {
-            name: 'Log Out'
-        }).click();
+        const token = await page.evaluate(() => localStorage.getItem('moriah-token'));
+        expect(token).toBeTruthy();
 
-        expect(
-            await page.evaluate(() =>
-                localStorage.getItem('moriah-token')
-            )
-        ).toBeNull();
+        const revoked = page.waitForResponse(response =>
+            new URL(response.url()).pathname === '/api/auth/logout' &&
+            response.request().method() === 'POST'
+        );
+        await page.getByRole('button', { name: 'Log Out' }).click();
+        const logoutResponse = await revoked;
+        expect(logoutResponse.status()).toBe(204);
 
-        await expect(page)
-            .toHaveURL('/auth/login');
+        await expect(page).toHaveURL('/auth/login');
+        expect(await page.evaluate(() => localStorage.getItem('moriah-token'))).toBeNull();
+
+        const profile = await page.request.get(new URL('/api/users/me', logoutResponse.url()).href, {
+            headers: { Authorization: `Bearer ${token}` },
+        });
+        expect(profile.status()).toBe(401);
     });
 });

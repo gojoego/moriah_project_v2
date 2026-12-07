@@ -11,7 +11,8 @@ import {
 
 import { getCurrentUser } from "@/lib/api/users";
 import { ApiError } from "@/lib/api/client";
-import { removeToken } from "@/lib/auth";
+import { revokeSessions } from "@/lib/api/auth";
+import { getToken, removeToken } from "@/lib/auth";
 
 import type {
     AuthContextValue,
@@ -82,7 +83,11 @@ export function AuthProvider({
         }
     }, []);
 
-    const logout = useCallback(() => {
+    const logout = useCallback(async () => {
+        const token = getToken();
+        if (token) await revokeSessions(token);
+        if (getToken() !== token) return;
+
         refreshVersionRef.current += 1;
 
         removeToken();

@@ -1,3 +1,4 @@
+import { authMiddleware } from "../../middleware/auth";
 import { Router } from "express";
 import { 
     rateLimiter, 
@@ -7,6 +8,7 @@ import {
 import {
     signupController, 
     loginController,
+    logoutController,
     forgotPasswordController,
     resetPasswordController
 } from "../../controllers/authController";
@@ -30,5 +32,7 @@ router.post(
 );
 
 router.post("/reset-password", resetPasswordController);
+
+router.post("/logout", authMiddleware, logoutController);
 
 export default router;

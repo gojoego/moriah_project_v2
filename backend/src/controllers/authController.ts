@@ -1,3 +1,5 @@
+import { AuthRequest } from "../types/auth";
+import { revokeAccountSessions } from "../db/queries/users";
 
 import { Request, Response, NextFunction } from "express";
 
@@ -151,4 +153,16 @@ export async function resetPasswordController(
     } catch (error) {
         next(error);
     }    
+}
+
+export async function logoutController(req: AuthRequest, res: Response, next: NextFunction) {
+    const account = req.user;
+    if (!account) return res.status(401).json({ error: "Unauthorized" });
+
+    try {
+        await revokeAccountSessions(account.id, account.sessionVersion);
+        return res.status(204).end();
+    } catch (error) {
+        next(error);
+    }
 }

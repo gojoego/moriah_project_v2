@@ -30,5 +30,5 @@ export interface AuthContextValue {
     isLoading: boolean;
     isAuthenticated: boolean;
     refreshUser: () => Promise<void>;
-    logout: () => void;
+    logout: () => Promise<void>;
 }

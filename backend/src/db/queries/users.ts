@@ -1,6 +1,24 @@
 import { pool } from "..";
 import crypto from "crypto";
+import { UserRole } from "../../types/roles";
 import { CreateUserInput } from "../../types/user"
+
+type SessionAccount = { id: string; role: UserRole; session_version: string };
+
+export async function getSessionAccount(id: string): Promise<SessionAccount | undefined> {
+    const result = await pool.query<SessionAccount>(
+        "SELECT id, role, session_version FROM users WHERE id = $1", [id],
+    );
+    return result.rows[0];
+}
+
+export async function revokeAccountSessions(id: string, sessionVersion: string) {
+    // A delayed logout cannot revoke the new generation created by another security change.
+    await pool.query(
+        "UPDATE users SET session_version = gen_random_uuid() WHERE id = $1 AND session_version = $2",
+        [id, sessionVersion],
+    );
+}
 
 export async function getUserById(id:string) {
     const result = await pool.query(
@@ -27,7 +45,8 @@ export async function getUserByEmail(email: string){
             display_name, 
             email,
             password,
-            role 
+            role,
+            session_version
         FROM users
         WHERE email = $1
         `,
@@ -56,7 +75,7 @@ export async function createUser({
             age_attested_at
         )
         VALUES ($1, $2, $3, $4, $5, $6)
-        RETURNING id, email, display_name, role
+        RETURNING id, email, display_name, role, session_version
         `,
         [
             email,

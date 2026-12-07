@@ -4,6 +4,8 @@ Covers: .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/
 
 ## Current view
 
+The Playwright logout case checks server revocation by replaying a retired bearer against the disposable E2E backend.
+
 The [CI workflow](../../.github/workflows/ci.yml) runs Full Stack CI on pull requests to `main` and the Playwright matrix on pull requests and pushes to `main` and `master`. Both jobs read Node.js 24 LTS from [`.nvmrc`](../../.nvmrc). Use the same Node major for CYC and local development. The Fly.io Dockerfile uses Node 24 on Debian Bookworm Slim, and the frontend's `engines.node` selects Node 24.x on Vercel. From the repository root, `npm run check` is the quick local type and lint pass. The separate CYC commands give each check its own result.
 
 | CYC check | Existing command | Coverage and prerequisites |
@@ -73,6 +75,9 @@ For database permission and verified TLS regressions, see the disposable Postgre
 
 
 Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, workflow-order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
+
+
+Account session and JWT route tests run inside root npm test. Apply migrations and run `supabase/tests/account_sessions.sql` against disposable PostgreSQL to verify the security-change trigger and logout comparison using the runtime role.
 
 ## Lessons
 

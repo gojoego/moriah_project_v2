@@ -1,52 +1,39 @@
 import jwt from "jsonwebtoken";
-import { UserRole } from "../types/roles";
-export interface JwtPayload {
-    id: string;
-    email: string;
-    role: UserRole;
-}
-
-class AuthError extends Error {
-    cause?: unknown;
-
-    constructor(message: string, cause?: unknown) {
-        super(message);
-        this.name = "AuthError";
-        this.cause = cause;
-    }
-}
+import { z } from "zod";
 
 const SECRET = process.env.JWT_SECRET;
-
-const isDev = process.env.NODE_ENV === "development";
-const isTest = process.env.NODE_ENV === "test";
-
-if (!SECRET && !isDev && !isTest) {
+if (!SECRET && !["development", "test"].includes(process.env.NODE_ENV ?? "")) {
     throw new Error("JWT_SECRET is required in production");
 }
 
-const JWT_SECRET = SECRET ?? "dev-only-secret";
+const signingKey = SECRET ?? "dev-only-secret";
+const algorithm = "HS256";
+const issuer = "moriah-api";
+const audience = "moriah-web";
+const lifetime = "24h";
 
-export function signToken(payload: JwtPayload): string {
-    return jwt.sign(payload, JWT_SECRET, {
-        expiresIn: "7d",
+const sessionClaims = z.object({
+    sub: z.guid(),
+    sv: z.uuid(),
+    iat: z.number().int(),
+    exp: z.number().int(),
+});
+
+export function signToken({ id, sessionVersion }: { id: string; sessionVersion: string }): string {
+    return jwt.sign({ sv: sessionVersion }, signingKey, {
+        algorithm,
+        issuer,
+        audience,
+        subject: id,
+        expiresIn: lifetime,
     });
 }
 
-export function verifyToken(token: string): JwtPayload {
-    try {
-        const decoded = jwt.verify(token, JWT_SECRET);
-
-        if (typeof decoded === "string") {
-            throw new Error("Invalid token payload");
-        }
-
-        return decoded as JwtPayload;
-    } catch (error) {
-        console.error("JWT verification failed:", {
-            message: error instanceof Error ? error.message : "Unknown error",
-        });
-
-        throw new AuthError("Invalid or expired token", error);
-    }
+export function verifyToken(token: string) {
+    return sessionClaims.parse(jwt.verify(token, signingKey, {
+        algorithms: [algorithm],
+        issuer,
+        audience,
+        maxAge: lifetime,
+    }));
 }
