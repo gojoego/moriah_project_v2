@@ -68,7 +68,8 @@ Status: In progress
 - [ ] Complete the hosted Node.js 24 LTS rollout. Verify the GitHub Actions checks, Vercel build and functions, and Fly.io health after release.
 - [ ] Standardize pull request documentation
 - [ ] Implement infrastructure as code using Terraform
-- [ ] Improve deployment automation
+- [ ] Add manual production deployment approval and confirm the protected GitHub environment and ruleset support it.
+- [ ] Establish a staging environment with isolated data and secrets for deployment and rollback rehearsal.
 - [ ] Review infrastructure costs
 
 ## Milestone 6 — User Experience and Accessibility

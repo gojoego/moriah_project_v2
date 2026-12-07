@@ -71,6 +71,9 @@ The MA-001 post access regression runs with root npm test. See [Post access](pos
 
 For database permission and verified TLS regressions, see the disposable PostgreSQL procedure in [Database access](database-access.md#local-verification). Root npm test also checks readiness routing, pool timeouts, and production and fixture DSN validation without external services. Run the focused suites with `npm --prefix backend test -- --runInBand health.test.ts connection.test.ts`. Both suites existed at the implementation run start and are used as the baseline proof selectors.
 
+
+Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, workflow-order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
+
 ## Lessons
 
 - 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.
