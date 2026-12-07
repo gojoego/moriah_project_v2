@@ -1,11 +1,17 @@
+import { randomUUID } from "node:crypto";
 import request from "supertest";
+import jwt from "jsonwebtoken";
 import app from "../../app";
-import { getUserById } from "../../db/queries/users";
+import { getSessionAccount, getUserById } from "../../db/queries/users";
 import { signToken } from "../../utils/jwt";
 
 jest.mock("../../db/queries/users", () => ({
     getUserById: jest.fn(),
+    getSessionAccount: jest.fn(),
 }));
+
+const id = "11111111-1111-1111-1111-111111111111";
+const sessionVersion = randomUUID();
 
 describe("GET /api/users/me", () => {
     beforeEach(() => {
@@ -13,14 +19,15 @@ describe("GET /api/users/me", () => {
     });
 
     it("returns the current user (200)", async () => {
-        const token = signToken({
-            id: "123",
-            email: "joe@test.com",
-            role: "user"
+        const token = signToken({ id, sessionVersion });
+        expect(jwt.decode(token)).toEqual({
+            sub: id, sv: sessionVersion, iss: "moriah-api", aud: "moriah-web",
+            iat: expect.any(Number), exp: expect.any(Number),
         });
 
+        jest.mocked(getSessionAccount).mockResolvedValue({ id, role: "user", session_version: sessionVersion });
         (getUserById as jest.Mock).mockResolvedValue({
-            id: "123",
+            id,
             display_name: "Joe",
             email: "joe@test.com",
             role: "user",
@@ -42,20 +49,16 @@ describe("GET /api/users/me", () => {
         expect(res.body.error).toBeDefined();
     });
 
-    it("returns 404 if user is not found", async () => {
-        const token = signToken({
-            id: "123",
-            email: "joe@test.com",
-            role: "user",
-        });
+    it("returns 401 if user is not found", async () => {
+        const token = signToken({ id, sessionVersion });
 
-        (getUserById as jest.Mock).mockResolvedValue(null);
+        jest.mocked(getSessionAccount).mockResolvedValue(undefined);
 
         const res = await request(app)
             .get("/api/users/me")
             .set("Authorization", `Bearer ${token}`);
 
-        expect(res.status).toBe(404);
-        expect(res.body.error).toBe("User not found");
+        expect(res.status).toBe(401);
+        expect(res.body.error).toBe("Unauthorized");
     });
 });

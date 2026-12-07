@@ -10,4 +10,7 @@ Owners load a single post for editing through the authenticated /api/posts/me/:i
 
 The backend Jest suite exercises routes and SQL contracts with synthetic records. Set MA001_TEST_DB_PORT to the mapped port of a disposable PostgreSQL instance on 127.0.0.1. The fixture uses database postgres, username postgres, and synthetic password local-synthetic-only. Run `npm --prefix backend test -- --runInBand posts.getById.test.ts` with Node 24. It does not read DATABASE_URL. Never use the fixture with production or any database containing real user information. The optional database mode executes the same tests with connection-local temporary tables. Existing databases are outside this verification.
 
+
+Protected owner and admin routes now also require an active account and a current session version. The post test isolates that account lookup so the route and SQL cases continue to exercise post-specific permissions. See [Authentication](authentication.md).
+
 ## Lessons

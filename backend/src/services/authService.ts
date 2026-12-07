@@ -46,11 +46,7 @@ export async function signupService({
             ageAttestedAt: acceptedAt,
         });
 
-        const token = signToken({
-            id : newUser.id,
-            email : newUser.email,
-            role: newUser.role,        
-        });
+        const token = signToken({ id: newUser.id, sessionVersion: newUser.session_version });
         
         return {
             status: "success" as const,
@@ -90,11 +86,7 @@ export async function loginService(email: string, password: string){
         };
     }
 
-    const token = signToken({
-        id: user.id, 
-        email: user.email,
-        role: user.role,
-    });
+    const token = signToken({ id: user.id, sessionVersion: user.session_version });
 
     return {
         token: token, 

@@ -3,9 +3,12 @@ import { Client } from "pg";
 import request from "supertest";
 import app from "../../app";
 import { pool } from "../../db";
+import { getSessionAccount } from "../../db/queries/users";
 import { signToken } from "../../utils/jwt";
 
 jest.mock("../../db", () => ({ pool: { query: jest.fn() } }));
+
+jest.mock("../../db/queries/users", () => ({ getSessionAccount: jest.fn() }));
 
 describe("Post visibility and ownership", () => {
     const owner = randomUUID();
@@ -26,7 +29,9 @@ describe("Post visibility and ownership", () => {
     }) : undefined;
 
     function authorization(id: string, role: "user" | "admin" = "user") {
-        return `Bearer ${signToken({ id, role, email: "synthetic@example.invalid" })}`;
+        const sessionVersion = randomUUID();
+        jest.mocked(getSessionAccount).mockResolvedValue({ id, role, session_version: sessionVersion });
+        return `Bearer ${signToken({ id, sessionVersion })}`;
     }
 
     beforeAll(async () => {
