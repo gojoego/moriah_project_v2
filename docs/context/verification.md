@@ -83,6 +83,8 @@ Account session and JWT route tests run inside root npm test. Apply migrations a
 
 The Playwright signup scenario uses a loopback synthetic Resend endpoint, including in the browser matrix. It starts a fresh backend and checks delivery of a synthetic code before signup. Use an isolated checkout and disposable database. Run `supabase/tests/signup_verification.sql` after all migrations for restricted-role challenge expiry, mailbox binding, consumption and client-role access checks.
 
+Run the post visibility, resource repository and authentication runtime suites on Node 24 for public field filtering, pagination caps, resource request budgets and auth account limits. The optional disposable post database mode exercises SQL and visibility without accessing hosted data.
+
 ## Lessons
 
 - 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.

@@ -1,6 +1,6 @@
 # Authentication
 
-Covers: backend/src/utils/jwt.ts, backend/src/middleware/auth.ts, backend/src/types/auth.ts, backend/src/db/queries/users.ts, backend/src/services/authService.ts, backend/src/schemas/auth.ts, backend/src/services/email.ts, backend/src/types/user.ts, backend/src/controllers/authController.ts, backend/src/routes/auth/index.ts, backend/src/tests/admin/admin.auth.test.ts, backend/src/tests/posts/posts.getById.test.ts, backend/src/tests/users/users.me.test.ts, frontend/src/contexts/AuthContext.tsx, frontend/src/components/auth/LogoutForm.tsx, frontend/src/lib/api/auth.ts, frontend/src/types/auth.ts, frontend/tests/auth/logout.spec.ts, frontend/src/app/auth/signup/page.tsx, frontend/tests/auth/signup.spec.ts, supabase/migrations/20261207000000_revoke_account_sessions.sql, supabase/tests/account_sessions.sql
+Covers: backend/src/utils/jwt.ts, backend/src/middleware/auth.ts, backend/src/types/auth.ts, backend/src/db/queries/users.ts, backend/src/services/authService.ts, backend/src/schemas/auth.ts, backend/src/services/email.ts, backend/src/types/user.ts, backend/src/controllers/authController.ts, backend/src/routes/auth/index.ts, backend/src/tests/admin/admin.auth.test.ts, backend/src/tests/posts/posts.getById.test.ts, backend/src/tests/users/users.me.test.ts, frontend/src/contexts/AuthContext.tsx, frontend/src/components/auth/LogoutForm.tsx, frontend/src/lib/api/auth.ts, frontend/src/types/auth.ts, frontend/tests/auth/logout.spec.ts, frontend/src/app/auth/signup/page.tsx, frontend/tests/auth/signup.spec.ts, supabase/migrations/20261207000000_revoke_account_sessions.sql, supabase/tests/account_sessions.sql, backend/src/middleware/rateLimit.ts
 
 ## Current view
 
@@ -21,5 +21,7 @@ Apply the signup challenge migration after the session migration, before deployi
 Coordinate backend and frontend rollout and avoid serving the old backend after cutover. Old backend code does not enforce session versions. A rollback must preserve revocation semantics, so use an approved compatible release or roll forward. Validate in staging with synthetic login, logout, password reset and role changes before rollout. Run the SQL regression only against a disposable database after applying all migrations.
 
 Password-reset and signup email delivery failures use fixed provider diagnostics so recipient and verification details stay out of application logs.
+
+Account rate limits now apply to browser test traffic as well. Existing IP and account caps still apply to login and password recovery. See [API abuse prevention](api-abuse.md) for residual lockout and topology limits.
 
 ## Lessons

@@ -1,19 +1,15 @@
 import Link from "next/link";
-import { Post } from "@/types/post";
+import type { PublicPost } from "@/types/post";
 
 interface Props {
-	post: Post;
-	currentUserId?: string;
+	post: PublicPost;
+	isOwner?: boolean;
 }
 
 export function PostCard({ 
 	post,
-	currentUserId,
+	isOwner = false,
 }: Props) {
-	const isOwner =
-		Boolean(currentUserId) &&
-		currentUserId === post.author_id;
-
 	return (
 		<article
 			className="

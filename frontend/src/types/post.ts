@@ -8,6 +8,8 @@ export interface Post {
     created_at: string;   
     author_name: string;
 }
+export type PublicPost = Omit<Post, "author_id">;
+
 export interface CreatePostInput {
     deceased_name: string;
     content: string;

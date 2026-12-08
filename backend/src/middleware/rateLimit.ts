@@ -1,7 +1,5 @@
 import rateLimit from "express-rate-limit";
 
-const isE2E = process.env.E2E === "true";
-
 export const rateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 100,
@@ -12,8 +10,6 @@ export const rateLimiter = rateLimit({
 export const loginAccountRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
-
-    skip: () => isE2E,
 
     keyGenerator: (req) => {
         const email =
@@ -31,8 +27,6 @@ export const forgotPasswordAccountRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 5,
 
-    skip: () => isE2E,
-
     keyGenerator: (req) => {
         const email =
             typeof req.body?.email === "string"
@@ -41,6 +35,20 @@ export const forgotPasswordAccountRateLimiter = rateLimit({
 
         return email;
     },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+export const resourceRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+export const chatResourceRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
     standardHeaders: true,
     legacyHeaders: false,
 });

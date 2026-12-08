@@ -1,21 +1,23 @@
 import { API_BASE_URL, handleResponse } from "./client";
-import { getAuthHeaders } from "@/lib/auth";
-import { CreatePostInput, CreatePostResponse, Post } from "@/types/post";
+import { getAuthHeaders, getToken } from "@/lib/auth";
+import { CreatePostInput, CreatePostResponse, Post, PublicPost } from "@/types/post";
 
-export async function fetchPosts(limit?: number) {
-    const baseUrl = `${API_BASE_URL}/api/posts`
+export const publicPostPageSize = 20;
 
-    const url = limit ? `${baseUrl}?limit=${limit}` : baseUrl;
+export async function fetchPosts(limit = publicPostPageSize, before?: string) {
+    const url = new URL(`${API_BASE_URL}/api/posts`);
+    url.searchParams.set("limit", String(limit));
+    if (before) url.searchParams.set("before", before);
 
     const res = await fetch(url, { cache: "no-store" });
 
-    return handleResponse<Post[]>(res);
+    return handleResponse<PublicPost[]>(res);
 }
 
-export async function fetchPostById(id:string): Promise<Post> {
+export async function fetchPostById(id:string): Promise<PublicPost> {
     const res = await fetch(`${API_BASE_URL}/api/posts/${id}`, { cache: "no-store" });
 
-    return handleResponse<Post>(res);
+    return handleResponse<PublicPost>(res);
 }
 
 export async function fetchMyPostById(id: string): Promise<Post> {
@@ -33,6 +35,13 @@ export async function fetchMyPosts(): Promise<Post[]> {
     });
 
     return handleResponse<Post[]>(res);
+}
+
+export async function fetchOwnedPostIds(): Promise<ReadonlySet<string>> {
+    const token = getToken();
+    if (!token) return new Set();
+    const posts = await fetchMyPosts();
+    return new Set(getToken() === token ? posts.map(post => post.id) : []);
 }
 
 export async function createPost(

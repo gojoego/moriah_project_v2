@@ -73,13 +73,24 @@ describe("Post visibility and ownership", () => {
         if (!db) query.mockResolvedValueOnce({ rows });
     }
 
-    it.each([[published, owner], [anonymous, null]])("returns a published post with a nullable author", async (id, actor) => {
+    it.each([[published, owner], [anonymous, null]])("returns a published post without the internal author ID", async (id, actor) => {
         mockRows({ id, author_id: actor, status: "published" });
         const response = await request(app).get(`/api/posts/${id}`);
         expect(response.status).toBe(200);
-        expect(response.body).toMatchObject({ id, author_id: actor, status: "published" });
+        expect(response.body).toMatchObject({ id, status: "published" });
+        expect(response.body).not.toHaveProperty("author_id");
         expect(response.headers["cache-control"]).toBe("no-store");
         expect(query).toHaveBeenCalledWith(expect.stringContaining("AND p.status = 'published'"), [id]);
+    });
+
+    it("limits the default public page and rejects excessive pagination", async () => {
+        mockRows({ id: published, author_id: owner, status: "published" });
+        const first = await request(app).get("/api/posts");
+        expect(first.status).toBe(200);
+        expect(first.body[0]).not.toHaveProperty("author_id");
+        expect(query).toHaveBeenLastCalledWith(expect.stringContaining("LIMIT"), [null, 20, 0]);
+        await request(app).get("/api/posts?limit=51").expect(400);
+        await request(app).get("/api/posts?offset=1001").expect(400);
     });
 
     it.each([draft, hidden, missing])("returns the same public 404 without content or metadata", async (id) => {

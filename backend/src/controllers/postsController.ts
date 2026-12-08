@@ -40,16 +40,8 @@ export async function getAllPostsController(
         });
     }
 
-    const { 
-        limit, 
-        offset } = parsed.data;
-
     try {
-        const posts = await getAllPostsService({ 
-            limit, 
-            offset 
-        });
-        
+        const posts = await getAllPostsService(parsed.data);
         return res.status(200).json(posts);
     } catch (error) {
         next(error)

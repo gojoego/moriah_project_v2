@@ -1,6 +1,6 @@
 # Database access
 
-Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, supabase/migrations/20261208000000_verify_signup_email.sql, supabase/tests/signup_verification.sql, docs/ARCHITECTURE.md
+Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, supabase/migrations/20261208000000_verify_signup_email.sql, supabase/tests/signup_verification.sql, docs/ARCHITECTURE.md, backend/src/db/queries/posts.ts, backend/src/db/queries/resource.ts
 
 ## Current view
 
@@ -45,5 +45,7 @@ The session migration adds a scoped SELECT and UPDATE grant for users.session_ve
 The signup verification migration adds a separate RLS-protected table accessible only to the migration owner and approved runtime role. The runtime role issues, checks and consumes hashed signup challenges. Apply this migration after the session migration.
 
 The generic application error handler preserves readiness behavior and excludes database errors and connection details from outbound telemetry.
+
+Bounded public post and resource reads use existing table grants and require no role or schema changes.
 
 ## Lessons

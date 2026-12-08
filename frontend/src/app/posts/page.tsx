@@ -2,20 +2,19 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { PostList } from "@/components/posts/PostList";
-import { Post } from "@/types/post";
-import { fetchPosts } from "@/lib/api/posts";
-import {
-    getCurrentUser
-} from "@/lib/api/users"
+import type { PublicPost } from "@/types/post";
+import { fetchOwnedPostIds, fetchPosts, publicPostPageSize } from "@/lib/api/posts";
 import { ErrorState } from "@/components/ui/ErrorState";
 import Link from "next/link";
-import { CurrentUser } from "@/types/auth";
 
 export default function PostsPage() {
-    const [posts, setPosts] = useState<Post[]>([]);
+    const [posts, setPosts] = useState<PublicPost[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+    const [ownedPostIds, setOwnedPostIds] = useState<ReadonlySet<string>>(new Set());
+    const [hasMore, setHasMore] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [pageError, setPageError] = useState(false);
 
     const loadPosts = useCallback(async () => {
         setLoading(true);
@@ -24,12 +23,12 @@ export default function PostsPage() {
         try {
             const posts = await fetchPosts();
             setPosts(posts);
+            setHasMore(posts.length === publicPostPageSize);
 
             try {
-                const user = await getCurrentUser();
-                setCurrentUser(user);
+                setOwnedPostIds(await fetchOwnedPostIds());
             } catch {
-                setCurrentUser(null);
+                setOwnedPostIds(new Set());
             }
         } catch (err: unknown) {
             if (err instanceof Error) {
@@ -45,6 +44,22 @@ export default function PostsPage() {
     useEffect(() => {
         loadPosts();
     }, [loadPosts]);
+
+    async function loadMore() {
+        const cursor = posts.at(-1)?.id;
+        if (!cursor || loadingMore) return;
+        setLoadingMore(true);
+        setPageError(false);
+        try {
+            const next = await fetchPosts(publicPostPageSize, cursor);
+            setPosts(previous => [...previous, ...next]);
+            setHasMore(next.length === publicPostPageSize);
+        } catch {
+            setPageError(true);
+        } finally {
+            setLoadingMore(false);
+        }
+    }
 
     if (loading) {
         return <div className="text-center py-12">Loading posts...</div>;
@@ -81,8 +96,14 @@ export default function PostsPage() {
 
             <PostList 
                 posts={posts}
-                currentUserId={currentUser?.id} 
-            />    
+                ownedPostIds={ownedPostIds}
+            />
+            {hasMore && (
+                <button className="mt-6 rounded border px-4 py-2" type="button" disabled={loadingMore} onClick={loadMore}>
+                    {loadingMore ? "Loading stories…" : "Load more stories"}
+                </button>
+            )}
+            {pageError && <p role="alert" className="mt-2 text-sm">Could not load more stories. Please try again.</p>}
         </main>
     )
 }
