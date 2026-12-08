@@ -77,7 +77,7 @@ For database permission and verified TLS regressions, see the disposable Postgre
 Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, delayed subprocess input, Fly failure handling, workflow order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
 
 
-Use the [production verification checklist](deployment.md#production-verification) for an authorized release. The public workflow smoke cannot verify authenticated logout or revoked-token rejection.
+Use the [production verification checklist](deployment.md#production-verification) for an authorized release. The public workflow smoke cannot verify authenticated logout or revoked-token rejection. For a restricted-role cutover, run both database regressions after applying migrations in order and follow the [cutover runbook](database-access.md#hosted-rollout-rotation-and-rollback).
 
 Account session and JWT route tests run inside root npm test. Apply migrations and run `supabase/tests/account_sessions.sql` against disposable PostgreSQL to verify the security-change trigger and logout comparison using the runtime role.
 
