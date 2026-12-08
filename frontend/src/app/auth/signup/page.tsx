@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { signupUser } from "@/lib/api/auth";
+import { requestSignupCode, signupUser } from "@/lib/api/auth";
 import { setToken } from "@/lib/auth";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -19,6 +19,9 @@ export default function SignupForm() {
 
     const [displayName, setDisplayName] = useState("");
     const [email, setEmail] = useState("");
+    const [verificationCode, setVerificationCode] = useState("");
+    const [verificationMessage, setVerificationMessage] = useState("");
+    const [isSendingCode, setIsSendingCode] = useState(false);
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
 
@@ -27,6 +30,20 @@ export default function SignupForm() {
 
     const [acceptedTerms, setAcceptedTerms] = useState(false);
     const [ageConfirmed, setAgeConfirmed] = useState(false);
+
+    const sendCode = async () => {
+        setError(null);
+        setVerificationMessage("");
+        setIsSendingCode(true);
+        try {
+            const result = await requestSignupCode(email);
+            setVerificationMessage(result.message);
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Unable to send the verification code.");
+        } finally {
+            setIsSendingCode(false);
+        }
+    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -56,6 +73,7 @@ export default function SignupForm() {
             const data = await signupUser({
                 displayName: trimmedDisplayName,
                 email,
+                verificationCode,
                 password,
                 acceptedTerms,
                 ageConfirmed,
@@ -126,6 +144,27 @@ export default function SignupForm() {
                             setEmail(e.target.value);
                             setError(null);
                         }}
+                        required
+                    />
+                </div>
+
+                <div className="space-y-1.5">
+                    <button
+                        type="button"
+                        onClick={sendCode}
+                        disabled={!email.trim() || isSendingCode}
+                        className="rounded border px-3 py-2 text-sm disabled:opacity-50"
+                    >
+                        {isSendingCode ? "Sending code…" : "Email me a verification code"}
+                    </button>
+                    <p role="status" className="text-sm">{verificationMessage}</p>
+                    <label htmlFor="verificationCode" className="form-label">Verification code</label>
+                    <Input
+                        id="verificationCode"
+                        type="text"
+                        autoComplete="one-time-code"
+                        value={verificationCode}
+                        onChange={event => setVerificationCode(event.target.value)}
                         required
                     />
                 </div>

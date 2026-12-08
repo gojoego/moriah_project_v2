@@ -7,6 +7,7 @@ export interface CreateUserInput {
     termsAcceptedAt: Date;
     termsVersion: string;
     ageAttestedAt: Date;
+    signupTokenHash: string;
 }
 
 export interface User {

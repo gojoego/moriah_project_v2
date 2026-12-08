@@ -1,14 +1,15 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
 import { 
-    createUser, 
+    createUser,
+    storeSignupChallenge,
     getUserByEmail,
     setPasswordResetToken, 
     resetUserPassword    
 } from "../db/queries/users";
 import { signToken } from "../utils/jwt";
 import { SignupInput } from "../schemas/auth";
-import { sendPasswordResetEmail } from "../services/email";
+import { sendPasswordResetEmail, sendSignupCodeEmail } from "../services/email";
 import { CURRENT_TERMS_VERSION } from "../constants/legal";
 import { isBetaEmailAllowed } from "../utils/betaAllowList";
 
@@ -21,16 +22,32 @@ function isUniqueViolation(error: unknown): boolean {
     );
 }
 
+function hashSignupCode(code: string) {
+    return crypto.createHash("sha256").update(code).digest("hex");
+}
+
+export async function requestSignupCode(email: string) {
+    if (!isBetaEmailAllowed(email) || await getUserByEmail(email)) return;
+
+    const code = crypto.randomBytes(16).toString("hex");
+    if (await storeSignupChallenge(email, hashSignupCode(code))) {
+        await sendSignupCodeEmail(email, code);
+    }
+}
+
 export async function signupService({
     email, 
     password,
     displayName,
+    verificationCode,
 }: SignupInput) {
     if (!isBetaEmailAllowed(email)) {
         return {
             status: "invite_only" as const,
         };
     }
+
+    if (!verificationCode) return { status: "invalid_verification" as const };
 
     try {
         const hashedPassword = await bcrypt.hash(password, 10);
@@ -44,7 +61,10 @@ export async function signupService({
             termsAcceptedAt: acceptedAt,
             termsVersion: CURRENT_TERMS_VERSION,
             ageAttestedAt: acceptedAt,
+            signupTokenHash: hashSignupCode(verificationCode),
         });
+
+        if (!newUser) return { status: "invalid_verification" as const };
 
         const token = signToken({ id: newUser.id, sessionVersion: newUser.session_version });
         

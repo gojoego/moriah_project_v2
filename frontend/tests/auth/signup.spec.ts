@@ -8,6 +8,7 @@ test.describe("Signup", () => {
     test("user can sign up successfully", async ({
         page,
         browserName,
+        request,
     }) => {
 
         const testId = crypto.randomUUID();
@@ -17,12 +18,21 @@ test.describe("Signup", () => {
 
         await page.goto("/auth/signup");
 
-        await page.getByLabel("Display name").fill(
-            testDisplayName
-        );
-
         await page.getByLabel("Email").fill(
             testEmail
+        );
+
+        await page.getByRole("button", { name: "Email me a verification code" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "a verification code will be sent" })).toBeVisible();
+
+        const mailbox = await request.get(`http://127.0.0.1:45991/mail?email=${encodeURIComponent(testEmail)}`);
+        expect(mailbox.status()).toBe(200);
+        const { code } = await mailbox.json();
+        expect(code).toMatch(/^[a-f0-9]{32}$/);
+        await page.getByLabel("Verification code", { exact: true }).fill(code);
+
+        await page.getByLabel("Display name").fill(
+            testDisplayName
         );
 
         await page.getByLabel("Password", {

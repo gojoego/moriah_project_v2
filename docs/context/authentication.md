@@ -1,6 +1,6 @@
 # Authentication
 
-Covers: backend/src/utils/jwt.ts, backend/src/middleware/auth.ts, backend/src/types/auth.ts, backend/src/db/queries/users.ts, backend/src/services/authService.ts, backend/src/controllers/authController.ts, backend/src/routes/auth/index.ts, backend/src/tests/admin/admin.auth.test.ts, backend/src/tests/posts/posts.getById.test.ts, backend/src/tests/users/users.me.test.ts, frontend/src/contexts/AuthContext.tsx, frontend/src/components/auth/LogoutForm.tsx, frontend/src/lib/api/auth.ts, frontend/src/types/auth.ts, frontend/tests/auth/logout.spec.ts, supabase/migrations/20261207000000_revoke_account_sessions.sql, supabase/tests/account_sessions.sql
+Covers: backend/src/utils/jwt.ts, backend/src/middleware/auth.ts, backend/src/types/auth.ts, backend/src/db/queries/users.ts, backend/src/services/authService.ts, backend/src/schemas/auth.ts, backend/src/services/email.ts, backend/src/types/user.ts, backend/src/controllers/authController.ts, backend/src/routes/auth/index.ts, backend/src/tests/admin/admin.auth.test.ts, backend/src/tests/posts/posts.getById.test.ts, backend/src/tests/users/users.me.test.ts, frontend/src/contexts/AuthContext.tsx, frontend/src/components/auth/LogoutForm.tsx, frontend/src/lib/api/auth.ts, frontend/src/types/auth.ts, frontend/tests/auth/logout.spec.ts, frontend/src/app/auth/signup/page.tsx, frontend/tests/auth/signup.spec.ts, supabase/migrations/20261207000000_revoke_account_sessions.sql, supabase/tests/account_sessions.sql
 
 ## Current view
 
@@ -10,9 +10,13 @@ The migration adds an account session version and rotates it in the same databas
 
 The Playwright logout case waits for server revocation, checks browser sign-out, and verifies the retired bearer returns HTTP 401.
 
+Invite-only registration requires a mailbox challenge before account creation. `POST /api/auth/signup/code` sends an opaque code through the existing Resend sender only for an allowlisted address without an account. The database stores its SHA-256 digest with a 30-minute deadline and allows at most one new challenge per mailbox per minute. Signup rechecks the allowlist and requires current legal acceptance. PostgreSQL consumes the email-bound code in the same statement that creates the account, so concurrent requests cannot reuse it. Successful signup and existing login continue to issue session-aware tokens. A network or delivery error can require waiting for the one-minute delivery cooldown before requesting another code.
+
 ### Deployment
 
 Apply the session migration after the database access migration and before releasing the backend. It adds a UUID default and backfills existing rows, so allow for an exclusive table lock. Run it with the migration role. It grants the existing moriah_app role only the added column access needed for token issuance, validation and revocation. Keep the configured JWT_SECRET and verified database TLS configuration. No new secrets or dependencies are required.
+
+Apply the signup challenge migration after the session migration, before deploying the matching backend and frontend. Verify the existing Resend key and sender are configured for the backend.
 
 Coordinate backend and frontend rollout and avoid serving the old backend after cutover. Old backend code does not enforce session versions. A rollback must preserve revocation semantics, so use an approved compatible release or roll forward. Validate in staging with synthetic login, logout, password reset and role changes before rollout. Run the SQL regression only against a disposable database after applying all migrations.
 

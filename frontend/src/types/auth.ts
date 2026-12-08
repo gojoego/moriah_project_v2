@@ -11,6 +11,7 @@ export interface SignupInput {
     email: string;
     password: string;
     displayName: string;
+    verificationCode: string;
     acceptedTerms: boolean;
     ageConfirmed: boolean;
 }

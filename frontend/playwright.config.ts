@@ -39,9 +39,19 @@ export default defineConfig({
 
   webServer: [
     {
+      command: 'node tests/fixtures/signup-mail.mjs',
+      url: 'http://127.0.0.1:45991/health',
+      reuseExistingServer: false
+    },
+    {
       command: 'npm --prefix ../backend run dev:e2e', 
       url: 'http://localhost:4000/health',
-      reuseExistingServer: !process.env.CI
+      env: {
+          RESEND_BASE_URL: 'http://127.0.0.1:45991',
+          RESEND_API_KEY: 'synthetic-only',
+          RESEND_FROM_EMAIL: 'e2e@example.invalid'
+      },
+      reuseExistingServer: false
     }, 
     {
       command: 'npm run dev',

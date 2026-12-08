@@ -1,11 +1,12 @@
 import { z } from "zod";
 
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Invalid email address"));
+
+export const requestSignupCodeSchema = z.object({ email: emailSchema });
+
 export const signupSchema = z.object({
-    email: z
-        .string()
-        .trim()
-        .toLowerCase()
-        .pipe(z.email("Invalid email address")),
+    email: emailSchema,
+    verificationCode: z.string().trim().regex(/^[a-f0-9]{32}$/).optional(),
 
     password: z
         .string()

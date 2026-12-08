@@ -1,6 +1,6 @@
 # Database access
 
-Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, docs/ARCHITECTURE.md
+Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, supabase/migrations/20261208000000_verify_signup_email.sql, supabase/tests/signup_verification.sql, docs/ARCHITECTURE.md
 
 ## Current view
 
@@ -41,5 +41,7 @@ See [Deployment](deployment.md) for the production environment inventory, automa
 
 
 The session migration adds a scoped SELECT and UPDATE grant for users.session_version to moriah_app. Apply it after the database hardening migration and before deploying session-aware backend code. See [Authentication](authentication.md#deployment) for cutoff and rollback requirements.
+
+The signup verification migration adds a separate RLS-protected table accessible only to the migration owner and approved runtime role. The runtime role issues, checks and consumes hashed signup challenges. Apply this migration after the session migration.
 
 ## Lessons
