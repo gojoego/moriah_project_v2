@@ -1,6 +1,5 @@
 import console from "node:console";
 import process from "node:process";
-import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { URL, pathToFileURL } from "node:url";
 
@@ -75,10 +74,14 @@ export async function checkSmoke(origin, {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     try {
         switch (process.argv[2]) {
-            case "secrets":
-                checkSecretInventory(readFileSync(0, "utf8"));
+            case "secrets": {
+                process.stdin.setEncoding("utf8");
+                let input = "";
+                for await (const chunk of process.stdin) input += chunk;
+                checkSecretInventory(input);
                 console.log("Required Fly secret names are present");
                 break;
+            }
             case "smoke":
                 await checkSmoke(process.argv[3]);
                 console.log("Deployment smoke checks passed");

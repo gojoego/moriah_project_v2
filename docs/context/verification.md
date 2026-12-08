@@ -1,6 +1,6 @@
 # Verification
 
-Covers: .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*
+Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*
 
 ## Current view
 
@@ -74,8 +74,10 @@ The MA-001 post access regression runs with root npm test. See [Post access](pos
 For database permission and verified TLS regressions, see the disposable PostgreSQL procedure in [Database access](database-access.md#local-verification). Root npm test also checks readiness routing, pool timeouts, and production and fixture DSN validation without external services. Run the focused suites with `npm --prefix backend test -- --runInBand health.test.ts connection.test.ts`. Both suites existed at the implementation run start and are used as the baseline proof selectors.
 
 
-Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, workflow-order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
+Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, delayed subprocess input, Fly failure handling, workflow order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
 
+
+Use the [production verification checklist](deployment.md#production-verification) for an authorized release. The public workflow smoke cannot verify authenticated logout or revoked-token rejection.
 
 Account session and JWT route tests run inside root npm test. Apply migrations and run `supabase/tests/account_sessions.sql` against disposable PostgreSQL to verify the security-change trigger and logout comparison using the runtime role.
 

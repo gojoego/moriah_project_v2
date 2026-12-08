@@ -1,6 +1,6 @@
 # Deployment
 
-Covers: .github/workflows/deploy-backend.yml, backend/scripts/deployment-check.mjs, backend/scripts/deployment-check.test.mjs, package.json, docs/ROADMAP.md
+Covers: docs/context/deployment.md, .github/workflows/deploy-backend.yml, backend/scripts/deployment-check.mjs, backend/scripts/deployment-check.test.mjs, package.json, docs/ROADMAP.md
 
 ## Current view
 
@@ -15,13 +15,22 @@ A push to main affecting backend files or the Fly deployment workflow triggers t
 | Vercel frontend build/runtime | NEXT_PUBLIC_API_BASE_URL is the required HTTPS backend origin. NEXT_PUBLIC_SENTRY_DSN is optional public browser monitoring configuration. SENTRY_AUTH_TOKEN is a build-only secret used for source-map uploads when configured. Next.js supplies NODE_ENV and NEXT_RUNTIME. |
 | Deployment job | FLY_API_TOKEN is a GitHub Actions secret scoped to the intended Fly app. The Fly token belongs only in trusted deployment steps. |
 
-The preflight uses `flyctl secrets list --json`. It checks names, including staged names, and cannot attest to contents, certificate trust, successful staging propagation, or Vercel configuration. Use [Database access](database-access.md#hosted-rollout-rotation-and-rollback) to verify the actual CA and DSN in an approved environment. Review feature configuration on the hosting dashboards before releasing changes that rely on it. Never inspect configuration by printing a DSN or environment dump.
+The preflight uses `flyctl secrets list --json`. A nonzero Fly CLI exit stops deployment with a generic diagnostic before the validator runs. The Node validator reads the completed inventory asynchronously and reports only the results of the names check. It checks names, including staged names, and cannot attest to contents, certificate trust, successful staging propagation, or Vercel configuration. Use [Database access](database-access.md#hosted-rollout-rotation-and-rollback) to verify the actual CA and DSN in an approved environment. Review feature configuration on the hosting dashboards before releasing changes that rely on it. Never inspect configuration by printing a DSN or environment dump.
 
-### After deploy and rollback
+### Production verification
 
 The workflow expects 200 from /health, /ready and /api/posts?limit=1, and 401 from /api/users/me without a credential. It retries only unsuccessful checks, up to six attempts with five-second request deadlines and five seconds between attempts. It never reads response bodies, follows redirects or writes application data. A persistent mismatch fails the workflow after deployment, so an operator must check current traffic and decide whether to roll back. Public HTTP checks do not establish the version or health of every Machine.
 
-Before release, record an approved, known-good verified-TLS image digest and matching secret configuration. If the new release fails and cannot be safely corrected, stage the compatible values through the secret store, then from backend run `flyctl deploy --remote-only --app "$FLY_APP" --image "$VERIFIED_TLS_IMAGE"`. Check Fly health, replay the deployment smoke command and confirm the database role in use. Role-only rollback can restore the last approved verified-TLS credentials on the current image. Keep RLS, revoked grants and Data API disablement in place. If no verified-TLS image and configuration are available, stop and escalate. The workflow has no automatic rollback.
+1. Before deployment, confirm the hosted migration history includes the database-access and account-session migrations. Confirm that the configured runtime role can read and update `users.session_version`, that the Fly DSN and CA still support verified TLS, and that production uses the existing JWT secret with E2E disabled. Record the approved rollback image digest and matching frontend release. Coordinate backend and frontend rollout. Tokens issued before session versioning require a fresh sign-in.
+2. After deployment, check Fly Machine health and review the smoke step. To repeat it from the repository root, run `node backend/scripts/deployment-check.mjs smoke "$BACKEND_ORIGIN"` with the approved backend HTTPS origin.
+3. With an approved, dedicated non-admin test account in a private browser session, sign in through the frontend. Confirm login responds with HTTP 200, the browser reaches `/user_profile`, and `GET /api/users/me` with the new bearer returns HTTP 200 for that account. Keep the bearer transiently in the browser or an approved private client.
+4. Log out through the frontend. Confirm `POST /api/auth/logout` returns HTTP 204, the browser returns to `/auth/login`, and the browser token is removed. Immediately replay the **same** bearer against `GET /api/users/me` and require HTTP 401. Record statuses and the release identifier only. Clear the test session and discard the bearer. Avoid exporting network traces, response bodies or credentials. Logout revokes all sessions for the test account.
+
+### Rollback
+
+If readiness, login, or revocation fails, stop the rollout and inspect Machine health and sanitized logs. Use only an approved backend image that still verifies PostgreSQL TLS, checks the current account and role, and enforces session versioning and server-side logout. Use a compatible frontend that calls server logout. Keep the applied migrations, current database role and restricted grants, RLS, and Data API settings in place. Keep the verified DSN and CA configuration and the current signing secret.
+
+Once authorized, deploy the approved backend image from `backend` with `flyctl deploy --remote-only --app "$FLY_APP" --image "$VERIFIED_TLS_IMAGE"` and restore the compatible frontend release if needed. Repeat the production verification checklist. If no compatible verified image is available, escalate and roll forward. The workflow has no automatic rollback.
 
 ### Pre-merge boundary
 
