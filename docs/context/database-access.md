@@ -54,4 +54,6 @@ The administrative safeguards migration limits the audit journal to column-scope
 
 Account deletion adds a narrowly scoped security-definer function with a fixed search path and an explicit runtime EXECUTE grant. The runtime role retains no direct DELETE permission on users.
 
+The authorized beta release must apply pending signup, admin safeguards and account deletion migrations in order before deploying their consumers. See [Beta security readiness](beta-security-readiness.md#rollout-order).
+
 ## Lessons

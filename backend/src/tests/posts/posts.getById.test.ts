@@ -11,6 +11,7 @@ jest.mock("../../db", () => ({ pool: { query: jest.fn() } }));
 jest.mock("../../db/queries/users", () => ({ getSessionAccount: jest.fn() }));
 
 describe("Post visibility and ownership", () => {
+    const adminSessionVersion = randomUUID();
     const owner = randomUUID();
     const other = randomUUID();
     const published = randomUUID();
@@ -29,7 +30,7 @@ describe("Post visibility and ownership", () => {
     }) : undefined;
 
     function authorization(id: string, role: "user" | "admin" = "user") {
-        const sessionVersion = randomUUID();
+        const sessionVersion = role === "admin" ? adminSessionVersion : randomUUID();
         jest.mocked(getSessionAccount).mockResolvedValue({ id, role, session_version: sessionVersion });
         return `Bearer ${signToken({ id, sessionVersion })}`;
     }
@@ -38,14 +39,19 @@ describe("Post visibility and ownership", () => {
         if (!db) return;
         await db.connect();
         await db.query(`
-            CREATE TEMP TABLE users (id uuid PRIMARY KEY, display_name text);
+            CREATE TEMP TABLE users (
+                id uuid PRIMARY KEY, display_name text, role text, session_version uuid
+            );
             CREATE TEMP TABLE posts (
                 id uuid PRIMARY KEY, author_id uuid REFERENCES users(id),
                 deceased_name text, background text, content text, status text,
                 created_at timestamptz DEFAULT now()
             );
         `);
-        await db.query("INSERT INTO users VALUES ($1, 'Synthetic author')", [owner]);
+        await db.query(
+            "INSERT INTO users VALUES ($1, 'Synthetic author', 'user', $2), ($3, 'Synthetic administrator', 'admin', $4)",
+            [owner, randomUUID(), other, adminSessionVersion],
+        );
     });
 
     afterAll(async () => { await db?.end(); });
@@ -172,6 +178,12 @@ describe("Post visibility and ownership", () => {
         expect(list.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: hidden, status: "hidden" })]));
         mockRows({ id: hidden });
         expect((await request(app).delete(adminPath).set("Authorization", auth)).status).toBe(200);
-        if (db) expect((await db.query("SELECT id FROM posts WHERE id = $1", [hidden])).rows).toEqual([]);
+        if (db) {
+            expect((await db.query("SELECT id FROM posts WHERE id = $1", [hidden])).rows).toEqual([]);
+            expect((await db.query(
+                "SELECT actor_id, target_id, action FROM public.admin_audit_events WHERE target_id = $1",
+                [hidden],
+            )).rows).toEqual([{ actor_id: other, target_id: hidden, action: "post_deleted" }]);
+        }
     });
 });

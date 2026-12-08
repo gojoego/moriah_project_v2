@@ -50,6 +50,8 @@ Record the verifier and actual date for each check in the release handoff. These
 | Frontend and email operators | Confirm Vercel response headers, invite and reset email delivery, and provider link rewriting with synthetic accounts. |
 | Monitoring and incident owners | Confirm hosted Sentry accepts only expected safe telemetry, restrict audit record access, agree on retention, and rehearse rollback and credential rotation with synthetic data. |
 
+The consolidated [beta security handoff](beta-security-readiness.md) identifies remaining hosted evidence and the order for applying new migrations before deployment.
+
 ## Lessons
 
 - 2026-12-06 · Production incident: The database security merge triggered Fly deployment before DATABASE_CA_CERT was provisioned. Startup rejected the missing PEM and Fly timed out waiting for health. The operator installed the verified Supabase CA and redeployed, then reported HTTP 200 on /ready and /api/posts and passing Fly health checks.

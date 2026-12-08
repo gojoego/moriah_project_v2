@@ -16,7 +16,19 @@ test.describe("Signup", () => {
         const testEmail = `e2e-signup-${browserName}@moriahproject.org`;
         const testPassword = "Password123!";
 
-        await page.goto("/auth/signup");
+        let releaseScripts!: () => void;
+        const scriptsReady = new Promise<void>(resolve => { releaseScripts = resolve; });
+        await page.route(url => url.pathname.startsWith("/_next/") && url.pathname.endsWith(".js"), async route => {
+            await scriptsReady;
+            await route.continue();
+        });
+        try {
+            await page.goto("/auth/signup", { waitUntil: "commit" });
+            await expect(page.getByLabel("Email", { exact: true })).toBeDisabled();
+            await expect(page.getByLabel("Display name", { exact: true })).toBeDisabled();
+        } finally {
+            releaseScripts();
+        }
 
         await page.getByLabel("Email").fill(
             testEmail

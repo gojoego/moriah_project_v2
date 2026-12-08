@@ -36,4 +36,8 @@ Administrator mutations retain current-role and current-session checks. The data
 
 Account deletion requires a valid bearer and the account password, then removes the account to invalidate every session.
 
+The post regression fixture uses a matching synthetic administrator session for the database-authorized mutation. Claims alone do not authorize that operation.
+
+The server-rendered signup fieldset stays disabled until React attaches its controls. This prevents people using fast input or a slow connection from losing entries during hydration.
+
 ## Lessons

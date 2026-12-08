@@ -41,7 +41,7 @@ Status: In progress
 - [ ] Establish terms of service
 - [ ] Implement policy acceptance workflow
 - [ ] Review data collection and retention practices
-- [ ] Review account deletion and associated data handling
+- [ ] Verify hosted account deletion, backup retention and anonymous-preservation behavior
 - [ ] Create a suicide-loss resource guide
 - [ ] Review crisis support resources
 - [ ] Conduct accessibility review
@@ -54,7 +54,9 @@ Status: In progress
 - [ ] Expand backend test coverage
 - [ ] Establish isolated test database
 - [ ] Implement end-to-end browser testing
-- [ ] Review authentication and authorization boundaries
+- [ ] Complete the [hosted beta security checks](context/beta-security-readiness.md)
+- [ ] Plan same-site HttpOnly session cookies and CSRF protection
+- [ ] Evaluate shared abuse budgets and account-lockout mitigation for multi-machine deployments
 - [ ] Review dependency security
 - [ ] Document backup and recovery procedures
 - [ ] Establish incident response procedures

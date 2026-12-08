@@ -93,6 +93,10 @@ Run the administrative authorization suite and `supabase/tests/admin_safeguards.
 
 Use the profile Jest suite, account deletion browser case, and `supabase/tests/account_deletion.sql` on a disposable database to verify ownership, the explicit preservation choice and revoked access.
 
+Final beta verification combines the four configured CYC checks, disposable PostgreSQL regression files and the full browser matrix. Status and hosted limits are tracked in [Beta security readiness](beta-security-readiness.md).
+
+The signup case holds local Next.js scripts until server-rendered email and display name inputs are verified disabled. It then releases scripts and completes the existing mailbox signup flow.
+
 ## Lessons
 
 - 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.
