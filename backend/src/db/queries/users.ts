@@ -133,6 +133,17 @@ export async function setPasswordResetToken(
         return result.rows[0] ?? null;
 }
 
+export async function hasValidPasswordResetToken(token: string): Promise<boolean> {
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const result = await pool.query(
+        `SELECT 1 FROM users
+         WHERE password_reset_token_hash = $1 AND password_reset_expires_at > NOW()
+         LIMIT 1`,
+        [tokenHash],
+    );
+    return result.rows.length > 0;
+}
+
 export async function resetUserPassword(
     token: string, 
     hashedPassword: string

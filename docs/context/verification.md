@@ -85,6 +85,8 @@ The Playwright signup scenario uses a loopback synthetic Resend endpoint, includ
 
 Run the post visibility, resource repository and authentication runtime suites on Node 24 for public field filtering, pagination caps, resource request budgets and auth account limits. The optional disposable post database mode exercises SQL and visibility without accessing hosted data.
 
+The reset browser case checks no-referrer, no-store, and removal of a synthetic fragment credential from the active URL. Hosted response headers and email-link rewriting remain operator checks.
+
 ## Lessons
 
 - 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { newPasswordSchema } from "./auth";
 
 export const forgotPasswordSchema = z.object({
     email: z
@@ -12,9 +13,7 @@ export const resetPasswordSchema = z.object({
     token: z
         .string()
         .trim()
-        .min(1, "Reset token is required"),
+        .regex(/^[a-f0-9]{64}$/, "Invalid or expired reset token"),
     
-    password: z
-        .string()
-        .min(8, "Password must be 8 characters or more"),
+    password: newPasswordSchema,
 });

@@ -5,6 +5,7 @@ import app from "../../app";
 
 import {
     getUserByEmail,
+    hasValidPasswordResetToken,
     resetUserPassword,
     setPasswordResetToken,
 } from "../../db/queries/users";
@@ -13,6 +14,7 @@ import { sendPasswordResetEmail } from "../../services/email";
 
 jest.mock("../../db/queries/users", () => ({
     getUserByEmail: jest.fn(),
+    hasValidPasswordResetToken: jest.fn(),
     resetUserPassword: jest.fn(),
     setPasswordResetToken: jest.fn(),
 }));
@@ -22,6 +24,7 @@ jest.mock("../../services/email", () => ({
 }));
 
 const mockGetUserByEmail = jest.mocked(getUserByEmail);
+const mockHasValidPasswordResetToken = jest.mocked(hasValidPasswordResetToken);
 const mockResetUserPassword = jest.mocked(resetUserPassword);
 const mockSetPasswordResetToken = jest.mocked(setPasswordResetToken);
 const mockSendPasswordResetEmail = jest.mocked(sendPasswordResetEmail);
@@ -36,6 +39,7 @@ describe("Password reset routes", () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
+        mockHasValidPasswordResetToken.mockReset().mockResolvedValue(true);
 
         mockSetPasswordResetToken.mockResolvedValue({
             id: "user-123",
@@ -51,6 +55,25 @@ describe("Password reset routes", () => {
 
     afterAll(() => {
         delete process.env.FRONTEND_URL;
+    });
+
+    it("uses bcrypt for unknown accounts and returns the same invalid-login result", async () => {
+        const compare = jest.spyOn(bcrypt, "compare");
+        try {
+            const credentials = { email: "synthetic-login@example.invalid", password: "synthetic-password" };
+            mockGetUserByEmail.mockResolvedValueOnce(null).mockResolvedValueOnce({
+                id: "user-123",
+                password: await bcrypt.hash("different-password", 10),
+            });
+            const unknown = await request(app).post("/api/auth/login").send(credentials);
+            const existing = await request(app).post("/api/auth/login").send(credentials);
+            expect(unknown.status).toBe(401);
+            expect(existing.status).toBe(401);
+            expect(unknown.body).toEqual(existing.body);
+            expect(compare).toHaveBeenCalledTimes(2);
+        } finally {
+            compare.mockRestore();
+        }
     });
 
     describe("POST /api/auth/forgot-password", () => {
@@ -92,7 +115,7 @@ describe("Password reset routes", () => {
             expect(mockSendPasswordResetEmail).toHaveBeenCalledWith(
                 "joe@example.com",
                 expect.stringMatching(
-                    /^https:\/\/www\.moriahproject\.org\/auth\/reset-password\?token=/
+                    /^https:\/\/www\.moriahproject\.org\/auth\/reset-password#token=/
                 )
             );
         });
@@ -114,6 +137,15 @@ describe("Password reset routes", () => {
 
             expect(mockSetPasswordResetToken).not.toHaveBeenCalled();
             expect(mockSendPasswordResetEmail).not.toHaveBeenCalled();
+        });
+
+        it("uses the same response when delivery fails", async () => {
+            mockGetUserByEmail.mockResolvedValue({ id: "user-123", email: "synthetic@example.invalid" });
+            mockSendPasswordResetEmail.mockRejectedValueOnce(new Error("synthetic-provider-detail"));
+            const result = await request(app).post("/api/auth/forgot-password")
+                .send({ email: "synthetic@example.invalid" });
+            expect(result.status).toBe(200);
+            expect(result.body).toEqual({ message: GENERIC_RESET_MESSAGE });
         });
 
         it("returns 400 for an invalid email", async () => {
@@ -141,7 +173,7 @@ describe("Password reset routes", () => {
             const response = await request(app)
                 .post("/api/auth/reset-password")
                 .send({
-                    token: "valid-reset-token",
+                    token: "a".repeat(64),
                     password: "newPassword123",
                 });
 
@@ -154,18 +186,18 @@ describe("Password reset routes", () => {
             expect(mockResetUserPassword).toHaveBeenCalledTimes(1);
 
             expect(mockResetUserPassword).toHaveBeenCalledWith(
-                "valid-reset-token",
+                "a".repeat(64),
                 expect.any(String)
             );
         });
 
         it("rejects an expired token", async () => {
-            mockResetUserPassword.mockResolvedValue(null);
+            mockHasValidPasswordResetToken.mockResolvedValue(false);
 
             const response = await request(app)
                 .post("/api/auth/reset-password")
                 .send({
-                    token: "expired-reset-token",
+                    token: "b".repeat(64),
                     password: "newPassword123",
                 });
 
@@ -175,21 +207,16 @@ describe("Password reset routes", () => {
                 "Invalid or expired reset token"
             );
 
-            expect(mockResetUserPassword).toHaveBeenCalledTimes(1);
-
-            expect(mockResetUserPassword).toHaveBeenCalledWith(
-                "expired-reset-token",
-                expect.any(String)
-            );
+            expect(mockResetUserPassword).not.toHaveBeenCalled();
         });
 
         it("rejects an invalid token", async () => {
-            mockResetUserPassword.mockResolvedValue(null);
+            mockHasValidPasswordResetToken.mockResolvedValue(false);
 
             const response = await request(app)
                 .post("/api/auth/reset-password")
                 .send({
-                    token: "made-up-token",
+                    token: "c".repeat(64),
                     password: "newPassword123",
                 });
 
@@ -199,32 +226,22 @@ describe("Password reset routes", () => {
                 "Invalid or expired reset token"
             );
 
-            expect(mockResetUserPassword).toHaveBeenCalledTimes(1);
-
-            expect(mockResetUserPassword).toHaveBeenCalledWith(
-                "made-up-token",
-                expect.any(String)
-            );
+            expect(mockResetUserPassword).not.toHaveBeenCalled();
         });
 
         it("does not allow a reset token to be reused", async () => {
-            mockResetUserPassword
-                .mockResolvedValueOnce({
-                    id: "user-123",
-                })
-                .mockResolvedValueOnce(null);
-
+            mockHasValidPasswordResetToken.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
             const firstResponse = await request(app)
                 .post("/api/auth/reset-password")
                 .send({
-                    token: "one-time-token",
+                    token: "d".repeat(64),
                     password: "newPassword123",
                 });
 
             const secondResponse = await request(app)
                 .post("/api/auth/reset-password")
                 .send({
-                    token: "one-time-token",
+                    token: "d".repeat(64),
                     password: "anotherPassword123",
                 });
 
@@ -235,7 +252,7 @@ describe("Password reset routes", () => {
                 "Invalid or expired reset token"
             );
 
-            expect(mockResetUserPassword).toHaveBeenCalledTimes(2);
+            expect(mockResetUserPassword).toHaveBeenCalledTimes(1);
         });
 
         it("hashes the new password before passing it to the database", async () => {
@@ -248,7 +265,7 @@ describe("Password reset routes", () => {
             const response = await request(app)
                 .post("/api/auth/reset-password")
                 .send({
-                    token: "valid-reset-token",
+                    token: "a".repeat(64),
                     password: newPassword,
                 });
 
@@ -258,7 +275,7 @@ describe("Password reset routes", () => {
             const [token, hashedPassword] =
                 mockResetUserPassword.mock.calls[0];
 
-            expect(token).toBe("valid-reset-token");
+            expect(token).toBe("a".repeat(64));
             expect(hashedPassword).not.toBe(newPassword);
 
             await expect(
@@ -266,11 +283,23 @@ describe("Password reset routes", () => {
             ).resolves.toBe(true);
         });
 
+        it("rejects passwords above bcrypt's 72 UTF-8 byte limit before hashing", async () => {
+            const response = await request(app).post("/api/auth/reset-password")
+                .send({ token: "a".repeat(64), password: "é".repeat(37) });
+            expect(response.status).toBe(400);
+            expect(mockResetUserPassword).not.toHaveBeenCalled();
+        });
+
+        it("marks reset responses no-store", async () => {
+            const response = await request(app).post("/api/auth/reset-password").send({});
+            expect(response.headers["cache-control"]).toBe("no-store");
+        });
+
         it("returns 400 when the new password is too short", async () => {
             const response = await request(app)
                 .post("/api/auth/reset-password")
                 .send({
-                    token: "valid-reset-token",
+                    token: "a".repeat(64),
                     password: "short",
                 });
 

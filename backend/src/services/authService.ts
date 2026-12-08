@@ -1,8 +1,10 @@
 import bcrypt from "bcrypt";
 import crypto from "crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import { 
     createUser,
     storeSignupChallenge,
+    hasValidPasswordResetToken,
     getUserByEmail,
     setPasswordResetToken, 
     resetUserPassword    
@@ -89,21 +91,19 @@ export async function signupService({
 
 }
 
-export async function loginService(email: string, password: string){
+// A missing account still incurs the same bcrypt cost as an existing account.
+const dummyPasswordHash = "$2b$10$8uw2Of4gRfyIzHkLnLg28OCS9UFFzthmdmagPB6Ndn4J2.TmH/T/K";
+
+export async function loginService(email: string, password: string) {
     const user = await getUserByEmail(email);
+    const overlong = Buffer.byteLength(password, "utf8") > 72;
+    const isValid = await bcrypt.compare(
+        overlong ? "invalid-password" : password,
+        overlong ? dummyPasswordHash : user?.password ?? dummyPasswordHash,
+    );
 
-    if (!user) {
-        return {
-            status: "invalid_credentials" as const,
-        };
-    }    
-
-    const isValid = await bcrypt.compare(password, user.password);
-
-    if (!isValid) {
-        return {
-            status: "invalid_credentials" as const,
-        };
+    if (!user || overlong || !isValid) {
+        return { status: "invalid_credentials" as const };
     }
 
     const token = signToken({ id: user.id, sessionVersion: user.session_version });
@@ -116,45 +116,37 @@ export async function loginService(email: string, password: string){
 
 const GENERIC_RESET_MESSAGE = "If an account exists, a password reset email has been sent.";
 
-export async function forgotPasswordService(email: string){
-    const user = await getUserByEmail(email);    
+export async function forgotPasswordService(email: string) {
+    const responseFloor = delay(300);
+    const user = await getUserByEmail(email);
 
-    if (!user) {
-        await new Promise((resolve) => setTimeout(resolve, 300));
+    if (user) {
+        try {
+            const frontendUrl = process.env.FRONTEND_URL;
+            if (!frontendUrl) throw new Error("Reset URL is not configured");
 
-        return {
-            message: GENERIC_RESET_MESSAGE
-        };
-    }   
-
-    const token = crypto.randomBytes(32).toString("hex"); 
-
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
-
-    await setPasswordResetToken(user.id, token, expiresAt);
-
-    const frontendUrl = process.env.FRONTEND_URL;
-
-    if (!frontendUrl) {
-        throw new Error("FRONTEND_URL is not configured");
+            const token = crypto.randomBytes(32).toString("hex");
+            const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+            const resetUrl = new URL("/auth/reset-password", frontendUrl);
+            resetUrl.hash = new URLSearchParams({ token }).toString();
+            const updatedUser = await setPasswordResetToken(user.id, token, expiresAt);
+            if (updatedUser) await sendPasswordResetEmail(user.email, resetUrl.href);
+        } catch {
+            console.error("Password recovery delivery failed");
+        }
     }
 
-    const resetUrl = `${frontendUrl}/auth/reset-password?token=${token}`;
-
-    await sendPasswordResetEmail(user.email, resetUrl);
-
-    return {
-        message: GENERIC_RESET_MESSAGE,
-    };    
+    await responseFloor;
+    return { message: GENERIC_RESET_MESSAGE };
 }
 
 export async function resetPasswordService(
     token: string, 
     password: string
 ){
-    const hashedPassword = await bcrypt.hash(password, 10);
-
-    const updatedUser = await resetUserPassword(token, hashedPassword);
+    const updatedUser = await hasValidPasswordResetToken(token)
+        ? await resetUserPassword(token, await bcrypt.hash(password, 10))
+        : null;
 
     if (!updatedUser){
         return {
