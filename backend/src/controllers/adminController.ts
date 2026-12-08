@@ -83,7 +83,8 @@ export async function deletePostAdminController(
             });
         }
 
-        const deletedPost = await deletePostAdminService(parsedId.data);
+        if (!req.user) return res.sendStatus(401);
+        const deletedPost = await deletePostAdminService(parsedId.data, req.user);
 
         if (!deletedPost) {
             return res.status(404).json({
@@ -122,9 +123,11 @@ export async function updateUserRoleController(
             });
         }
         
+        if (!req.user) return res.sendStatus(401);
         const updatedUser = await updateUserRoleService(
             parsedId.data, 
-            parsedBody.data.role
+            parsedBody.data.role,
+            req.user,
         );
 
         if (!updatedUser) {
@@ -135,6 +138,10 @@ export async function updateUserRoleController(
 
         return res.json(updatedUser);
     } catch (error) {
+        if (error && typeof error === "object" && "constraint" in error &&
+            error.constraint === "last_administrator") {
+            return res.status(409).json({ error: "The last administrator cannot be removed or demoted." });
+        }
         next(error);        
     }
 }

@@ -32,4 +32,6 @@ Account rate limits now apply to browser test traffic as well. Existing IP and a
 
 New passwords are capped at 72 UTF-8 bytes. Login performs a bcrypt comparison for unknown accounts and rejects overlong legacy credentials, which can be recovered through password reset. Password recovery uses a generic response even when mail delivery fails. Its timing floor reduces simple differences, but slow provider responses may still be observable. Reset links carry the credential in a URL fragment, and the browser clears it after reading. Old query links remain supported during their validity period. Authentication routes and protected API responses send no-store.
 
+Administrator mutations retain current-role and current-session checks. The database protects the last administrator from demotion or deletion.
+
 ## Lessons

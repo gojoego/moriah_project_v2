@@ -1,6 +1,6 @@
 # Verification
 
-Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*
+Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*, supabase/tests/admin_safeguards.sql, supabase/tests/account_sessions.sql
 
 ## Current view
 
@@ -88,6 +88,8 @@ Run the post visibility, resource repository and authentication runtime suites o
 The reset browser case checks no-referrer, no-store, and removal of a synthetic fragment credential from the active URL. Hosted response headers and email-link rewriting remain operator checks.
 
 The current browser session transport is documented in [Authentication](authentication.md#browser-session-transport). Session tests verify database-backed authorization and replay rejection. A future cookie cutover also needs credentialed-origin, CSRF, and browser lifecycle tests.
+
+Run the administrative authorization suite and `supabase/tests/admin_safeguards.sql` against a disposable database. The session SQL fixture seeds a second administrative account before testing demotion.
 
 ## Lessons
 

@@ -6,6 +6,7 @@ import {
     getAdminStats
 } from "../db/queries/admin";
 
+import { AuthUser } from "../types/auth";
 import { UserRole } from "../types/roles";
 
 import { PaginationOptions } from "../types/pagination"
@@ -18,15 +19,16 @@ export async function getAllPostsAdminService(options?: PaginationOptions){
     return getAllPostsAdmin(options);
 }
 
-export async function deletePostAdminService(id: string) {
-    return deletePostAdmin(id);
+export async function deletePostAdminService(id: string, actor: AuthUser) {
+    return deletePostAdmin(id, actor);
 }
 
 export async function updateUserRoleService(
     id: string, 
-    role: UserRole,    
+    role: UserRole,
+    actor: AuthUser,
 ) {
-    return updateUserRole(id, role)
+    return updateUserRole(id, role, actor)
 }
 
 export async function getAdminStatsService() {

@@ -1,6 +1,6 @@
 # Database access
 
-Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, supabase/migrations/20261208000000_verify_signup_email.sql, supabase/tests/signup_verification.sql, docs/ARCHITECTURE.md, backend/src/db/queries/posts.ts, backend/src/db/queries/resource.ts, backend/src/db/queries/users.ts
+Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, supabase/migrations/20261208000000_verify_signup_email.sql, supabase/tests/signup_verification.sql, docs/ARCHITECTURE.md, backend/src/db/queries/posts.ts, backend/src/db/queries/resource.ts, backend/src/db/queries/users.ts, supabase/migrations/20261208001000_guard_administrative_mutations.sql, supabase/tests/admin_safeguards.sql
 
 ## Current view
 
@@ -49,5 +49,7 @@ The generic application error handler preserves readiness behavior and excludes 
 Bounded public post and resource reads use existing table grants and require no role or schema changes.
 
 Password reset checks for a live token hash before doing bcrypt work, then rechecks the same hash and deadline in the atomic update that clears the token and rotates sessions. Existing user-column grants cover both operations.
+
+The administrative safeguards migration limits the audit journal to column-scoped runtime INSERT. The runtime role has no read or rewrite access. The database guard serializes role changes and user deletion.
 
 ## Lessons
