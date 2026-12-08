@@ -18,9 +18,32 @@ describe("Authentication request boundaries", () => {
                 .post("/api/auth/login")
                 .send({ email: "limit@example.com", password: "a".repeat(101 * 1024) });
 
-            expect(response.status).toBe(500);
-            expect(response.body).toEqual({ error: "Internal server error" });
+            expect(response.status).toBe(413);
+            expect(response.body).toEqual({ error: "Request body too large" });
             expect(getUserByEmail).not.toHaveBeenCalled();
+        } finally {
+            log.mockRestore();
+        }
+    });
+
+    it("rejects malformed JSON without reflecting request data", async () => {
+        const response = await request(app).post("/api/auth/login")
+            .set("Content-Type", "application/json").send('{"synthetic-secret":');
+        expect(response.status).toBe(400);
+        expect(response.body).toEqual({ error: "Malformed JSON" });
+        expect(getUserByEmail).not.toHaveBeenCalled();
+    });
+
+    it("keeps user-controlled paths and request IDs out of responses and logs", async () => {
+        const log = jest.spyOn(console, "log").mockImplementation(() => {});
+        try {
+            const response = await request(app).get("/synthetic-private-path?value=synthetic-secret")
+                .set("x-request-id", "synthetic-private-id");
+            expect(response.status).toBe(404);
+            expect(response.body).toEqual({ error: "Not found" });
+            expect(response.headers["x-request-id"]).toMatch(/^[a-f0-9-]{36}$/);
+            expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic-private");
+            expect(JSON.stringify(log.mock.calls)).not.toContain("synthetic-secret");
         } finally {
             log.mockRestore();
         }

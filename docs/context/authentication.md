@@ -20,4 +20,6 @@ Apply the signup challenge migration after the session migration, before deployi
 
 Coordinate backend and frontend rollout and avoid serving the old backend after cutover. Old backend code does not enforce session versions. A rollback must preserve revocation semantics, so use an approved compatible release or roll forward. Validate in staging with synthetic login, logout, password reset and role changes before rollout. Run the SQL regression only against a disposable database after applying all migrations.
 
+Password-reset and signup email delivery failures use fixed provider diagnostics so recipient and verification details stay out of application logs.
+
 ## Lessons

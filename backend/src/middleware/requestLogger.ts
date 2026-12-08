@@ -1,6 +1,4 @@
 import { NextFunction, Request, Response } from "express";
-import { AuthRequest } from "../types/auth";
-import { sanitizeRequestPath } from "../utils/sanitizeRequestPath";
 
 export function requestLogger(
     req: Request,
@@ -11,7 +9,6 @@ export function requestLogger(
 
     res.on("finish", () => {
         const durationMs = Date.now() - start;
-        const userId = (req as AuthRequest).user?.id;
 
         console.log(
             JSON.stringify({
@@ -19,10 +16,8 @@ export function requestLogger(
                 message: "HTTP request completed",
                 requestId: res.locals.requestId,
                 method: req.method,
-                path: sanitizeRequestPath(req.originalUrl),
                 statusCode: res.statusCode,
                 durationMs,
-                ...(userId && { userId }),
             })
         );
     });

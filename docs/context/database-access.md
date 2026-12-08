@@ -44,4 +44,6 @@ The session migration adds a scoped SELECT and UPDATE grant for users.session_ve
 
 The signup verification migration adds a separate RLS-protected table accessible only to the migration owner and approved runtime role. The runtime role issues, checks and consumes hashed signup challenges. Apply this migration after the session migration.
 
+The generic application error handler preserves readiness behavior and excludes database errors and connection details from outbound telemetry.
+
 ## Lessons

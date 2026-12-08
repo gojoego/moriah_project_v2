@@ -1,24 +1,9 @@
 import { randomUUID } from "node:crypto";
-import {
-    NextFunction,
-    Request,
-    Response
-} from "express";
-import * as Sentry from "@sentry/node";
+import { NextFunction, Request, Response } from "express";
 
-export function requestIdMiddleware(
-    req: Request,
-    res: Response,
-    next: NextFunction
-) {
-    const incomingRequestId = req.header("x-request-id");
-    const requestId = incomingRequestId || randomUUID();
-
+export function requestIdMiddleware(_req: Request, res: Response, next: NextFunction) {
+    const requestId = randomUUID();
     res.setHeader("x-request-id", requestId);
     res.locals.requestId = requestId;
-
-    Sentry.withIsolationScope((scope) => {
-        scope.setTag("requestId", requestId);
-        next();
-    });
+    next();
 }
