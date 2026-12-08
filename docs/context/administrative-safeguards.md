@@ -1,6 +1,6 @@
 # Administrative safeguards
 
-Covers: backend/src/db/queries/admin.ts, backend/src/controllers/adminController.ts, backend/src/services/adminService.ts, backend/src/tests/admin/admin.auth.test.ts, supabase/migrations/20261208001000_guard_administrative_mutations.sql, supabase/tests/admin_safeguards.sql
+Covers: backend/src/db/queries/admin.ts, backend/src/controllers/adminController.ts, backend/src/services/adminService.ts, backend/src/tests/admin/admin.auth.test.ts, supabase/migrations/20261208001000_guard_administrative_mutations.sql, supabase/tests/admin_safeguards.sql, backend/src/db/queries/users.ts, backend/src/controllers/usersController.ts, backend/src/services/usersService.ts, backend/src/routes/users/index.ts, backend/src/schemas/users.ts, backend/src/tests/users/users.me.test.ts, frontend/src/components/profile/DeleteAccountForm.tsx, frontend/src/app/user_profile/page.tsx, frontend/src/lib/api/users.ts, frontend/tests/auth/delete-account.spec.ts, supabase/migrations/20261208002000_delete_own_account.sql, supabase/tests/account_deletion.sql
 
 ## Current view
 
@@ -9,5 +9,7 @@ Successful administrative post deletions and actual role changes write a durable
 PostgreSQL serializes role mutations and user deletion through a transaction-scoped lock. The guard rejects demotion or deletion of the last administrator, including database writers other than Express. Admin role changes use read committed or serializable transactions. Runtime controller authorization still loads current session state and verifies the database role.
 
 Apply the safeguards migration after the session and signup migrations and before deploying the updated backend. Run the disposable checks for audit access, guard behavior, and concurrent demotions before changing hosted configuration.
+
+The owner deletion function takes the same transaction lock before locking the account row. The last administrator cannot delete their own account, and a denied operation rolls back remembrance changes.
 
 ## Lessons

@@ -30,3 +30,12 @@ export async function updateDisplayName(
 
     return handleResponse<CurrentUser>(response);
 }
+
+export async function deleteOwnAccount(password: string, remembrances: "delete" | "preserve"): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/api/users/me`, {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ password, remembrances }),
+    });
+    if (!response.ok) await handleResponse(response);
+}

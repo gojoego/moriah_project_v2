@@ -10,3 +10,8 @@ export const updateDisplayNameSchema = z.object({
 
 export type UpdateDisplayNameInput =
     z.infer<typeof updateDisplayNameSchema>;
+
+export const deleteAccountSchema = z.strictObject({
+    password: z.string().min(1).refine(value => Buffer.byteLength(value, "utf8") <= 72),
+    remembrances: z.enum(["delete", "preserve"]),
+});

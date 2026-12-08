@@ -1,7 +1,8 @@
+import type { AuthRequest } from "../../types/auth";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import { authMiddleware } from "../../middleware/auth";
-import { getUserByIdController, updateDisplayNameController } from "../../controllers/usersController"
+import { getUserByIdController, updateDisplayNameController, deleteOwnAccountController } from "../../controllers/usersController"
 const router = Router(); 
 
 const meRateLimiter = rateLimit({
@@ -24,5 +25,15 @@ router.patch(
     authMiddleware,
     updateDisplayNameController
 );
+
+const accountDeletionRateLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: req => (req as AuthRequest).user!.id,
+});
+
+router.delete("/me", meRateLimiter, authMiddleware, accountDeletionRateLimiter, deleteOwnAccountController);
 
 export default router;

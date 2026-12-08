@@ -187,3 +187,20 @@ export async function updateUserDisplayName(
     
     return result.rows[0];
 }
+
+
+export async function getAccountDeletionPassword(id: string, sessionVersion: string): Promise<string | undefined> {
+    const result = await pool.query<{ password: string }>(
+        "SELECT password FROM users WHERE id = $1 AND session_version = $2",
+        [id, sessionVersion],
+    );
+    return result.rows[0]?.password;
+}
+
+export async function deleteApplicationAccount(id: string, sessionVersion: string, preservePublished: boolean) {
+    const result = await pool.query<{ deleted: boolean }>(
+        "SELECT public.delete_application_account($1, $2, $3) AS deleted",
+        [id, sessionVersion, preservePublished],
+    );
+    return result.rows[0]?.deleted === true;
+}

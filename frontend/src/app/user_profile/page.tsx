@@ -19,6 +19,7 @@ import { Post } from "@/types/post";
 import { PostList } from "@/components/posts/PostList";
 import { LogoutButton } from "@/components/auth/LogoutForm";
 import { Button } from "@/components/ui/button";
+import { DeleteAccountForm } from "@/components/profile/DeleteAccountForm";
 import { DisplayNameEditor } from "@/components/profile/DisplayNameEditor";
 
 import { ROUTES } from "@/constants/routes";
@@ -209,6 +210,7 @@ export default function ProfilePage() {
                         />
                     )}
                 </section>
+                <DeleteAccountForm />
             </div>
         </div>
     );

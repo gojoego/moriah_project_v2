@@ -1,6 +1,6 @@
 # Authentication
 
-Covers: docs/context/authentication.md, backend/src/utils/jwt.ts, backend/src/middleware/auth.ts, backend/src/types/auth.ts, backend/src/db/queries/users.ts, backend/src/services/authService.ts, backend/src/schemas/auth.ts, backend/src/services/email.ts, backend/src/types/user.ts, backend/src/controllers/authController.ts, backend/src/routes/auth/index.ts, backend/src/tests/admin/admin.auth.test.ts, backend/src/tests/posts/posts.getById.test.ts, backend/src/tests/users/users.me.test.ts, frontend/src/contexts/AuthContext.tsx, frontend/src/components/auth/LogoutForm.tsx, frontend/src/lib/api/auth.ts, frontend/src/types/auth.ts, frontend/tests/auth/logout.spec.ts, frontend/src/app/auth/signup/page.tsx, frontend/tests/auth/signup.spec.ts, supabase/migrations/20261207000000_revoke_account_sessions.sql, supabase/tests/account_sessions.sql, backend/src/middleware/rateLimit.ts, backend/src/schemas/passwordReset.ts, backend/src/tests/auth/auth.pwreset.test.ts, frontend/next.config.ts, frontend/src/components/auth/ResetPasswordForm.tsx
+Covers: docs/context/authentication.md, backend/src/utils/jwt.ts, backend/src/middleware/auth.ts, backend/src/types/auth.ts, backend/src/db/queries/users.ts, backend/src/services/authService.ts, backend/src/schemas/auth.ts, backend/src/services/email.ts, backend/src/types/user.ts, backend/src/controllers/authController.ts, backend/src/routes/auth/index.ts, backend/src/tests/admin/admin.auth.test.ts, backend/src/tests/posts/posts.getById.test.ts, backend/src/tests/users/users.me.test.ts, frontend/src/contexts/AuthContext.tsx, frontend/src/components/auth/LogoutForm.tsx, frontend/src/lib/api/auth.ts, frontend/src/types/auth.ts, frontend/tests/auth/logout.spec.ts, frontend/src/app/auth/signup/page.tsx, frontend/tests/auth/signup.spec.ts, supabase/migrations/20261207000000_revoke_account_sessions.sql, supabase/tests/account_sessions.sql, backend/src/middleware/rateLimit.ts, backend/src/schemas/passwordReset.ts, backend/src/tests/auth/auth.pwreset.test.ts, frontend/next.config.ts, frontend/src/components/auth/ResetPasswordForm.tsx, backend/src/routes/users/index.ts, frontend/src/lib/api/users.ts
 
 ## Current view
 
@@ -33,5 +33,7 @@ Account rate limits now apply to browser test traffic as well. Existing IP and a
 New passwords are capped at 72 UTF-8 bytes. Login performs a bcrypt comparison for unknown accounts and rejects overlong legacy credentials, which can be recovered through password reset. Password recovery uses a generic response even when mail delivery fails. Its timing floor reduces simple differences, but slow provider responses may still be observable. Reset links carry the credential in a URL fragment, and the browser clears it after reading. Old query links remain supported during their validity period. Authentication routes and protected API responses send no-store.
 
 Administrator mutations retain current-role and current-session checks. The database protects the last administrator from demotion or deletion.
+
+Account deletion requires a valid bearer and the account password, then removes the account to invalidate every session.
 
 ## Lessons

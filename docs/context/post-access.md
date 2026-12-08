@@ -1,6 +1,6 @@
 # Post access
 
-Covers: backend/src/routes/posts/index.ts, backend/src/controllers/postsController.ts, backend/src/services/postsService.ts, backend/src/db/queries/posts.ts, backend/src/tests/posts/posts.getById.test.ts, frontend/src/lib/api/posts.ts, frontend/src/app/posts/[id]/edit/page.tsx, frontend/src/components/posts/PostCard.tsx, backend/src/schemas/pagination.ts, frontend/src/components/posts/PostList.tsx, frontend/src/components/posts/EditPostButton.tsx, frontend/src/types/post.ts, frontend/src/app/page.tsx, frontend/src/app/posts/page.tsx, frontend/src/app/posts/[id]/page.tsx
+Covers: backend/src/routes/posts/index.ts, backend/src/controllers/postsController.ts, backend/src/services/postsService.ts, backend/src/db/queries/posts.ts, backend/src/tests/posts/posts.getById.test.ts, frontend/src/lib/api/posts.ts, frontend/src/app/posts/[id]/edit/page.tsx, frontend/src/components/posts/PostCard.tsx, backend/src/schemas/pagination.ts, frontend/src/components/posts/PostList.tsx, frontend/src/components/posts/EditPostButton.tsx, frontend/src/types/post.ts, frontend/src/app/page.tsx, frontend/src/app/posts/page.tsx, frontend/src/app/posts/[id]/page.tsx, frontend/src/app/user_profile/page.tsx
 
 ## Current view
 
@@ -14,5 +14,7 @@ The backend Jest suite exercises routes and SQL contracts with synthetic records
 Protected owner and admin routes now also require an active account and a current session version. The post test isolates that account lookup so the route and SQL cases continue to exercise post-specific permissions. See [Authentication](authentication.md).
 
 Public lists have a default page of 20 and accept up to 50 rows, an optional published-post cursor and an offset capped at 1000. Ordering uses creation time and ID. Public DTOs omit internal account IDs and bound list excerpts. Public pages derive edit affordances from private owner reads, and all owner mutations keep the existing server authorization.
+
+Owners can choose to delete every remembrance with their account or retain only published posts with the account link cleared. Unpublished content is always removed during account deletion.
 
 ## Lessons

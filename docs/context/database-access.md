@@ -1,6 +1,6 @@
 # Database access
 
-Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, supabase/migrations/20261208000000_verify_signup_email.sql, supabase/tests/signup_verification.sql, docs/ARCHITECTURE.md, backend/src/db/queries/posts.ts, backend/src/db/queries/resource.ts, backend/src/db/queries/users.ts, supabase/migrations/20261208001000_guard_administrative_mutations.sql, supabase/tests/admin_safeguards.sql
+Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/src/tests/health.test.ts, backend/src/tests/db/connection.test.ts, supabase/config.toml, supabase/migrations/20261205000000_restrict_application_database_access.sql, supabase/tests/database_access.sql, supabase/tests/account_sessions.sql, supabase/migrations/20261208000000_verify_signup_email.sql, supabase/tests/signup_verification.sql, docs/ARCHITECTURE.md, backend/src/db/queries/posts.ts, backend/src/db/queries/resource.ts, backend/src/db/queries/users.ts, supabase/migrations/20261208001000_guard_administrative_mutations.sql, supabase/tests/admin_safeguards.sql, supabase/migrations/20261208002000_delete_own_account.sql, supabase/tests/account_deletion.sql
 
 ## Current view
 
@@ -51,5 +51,7 @@ Bounded public post and resource reads use existing table grants and require no 
 Password reset checks for a live token hash before doing bcrypt work, then rechecks the same hash and deadline in the atomic update that clears the token and rotates sessions. Existing user-column grants cover both operations.
 
 The administrative safeguards migration limits the audit journal to column-scoped runtime INSERT. The runtime role has no read or rewrite access. The database guard serializes role changes and user deletion.
+
+Account deletion adds a narrowly scoped security-definer function with a fixed search path and an explicit runtime EXECUTE grant. The runtime role retains no direct DELETE permission on users.
 
 ## Lessons
