@@ -17,6 +17,7 @@ const inventory = ["DATABASE_URL", "DATABASE_CA_CERT", "JWT_SECRET"]
 test("production deploy checks metadata before deploying and smoke after deploying", () => {
     const workflow = readFileSync(new URL("../../.github/workflows/deploy-backend.yml", import.meta.url), "utf8");
     assert.match(workflow, /secrets list[^\n]+[\s\S]+?exit 1[\s\S]+?\| node[^\n]+ secrets[\s\S]+flyctl deploy[^\n]+[\s\S]+deployment-check\.mjs smoke/);
+    assert.match(workflow, /uses: superfly\/flyctl-actions\/setup-flyctl@[a-f0-9]{40}\b/);
     assert.doesNotMatch(workflow, /^\s*pull_request(?:_target)?:/m);
 });
 

@@ -36,6 +36,20 @@ Once authorized, deploy the approved backend image from `backend` with `flyctl d
 
 The existing Full Stack CI job exercises the new local checks through root npm test with synthetic inputs. It can be required in the main ruleset under its existing name, with the rest of the existing required checks kept intact. An actual Fly inventory check needs authorized Fly access and therefore stays on trusted main. A required pre-merge inventory check would need a separately protected, trusted workflow or an authorized deployment reviewer. Do not use pull_request_target to run or load PR code with production credentials. A post-merge Deploy Backend status cannot serve as a required PR check. For a protected pre-merge check, manually configure and test the ruleset and eligible deployment environment in GitHub. Manual deployment approval and staging remain roadmap work.
 
+### Hosted release evidence
+
+The Fly setup action is pinned to its upstream Node 24 commit. The setup action's Fly CLI version still follows its upstream default. Review future action updates and verify the installer in GitHub Actions before promoting a release.
+
+Record the verifier and actual date for each check in the release handoff. These checks are pending until executed in an authorized environment.
+
+| Owner | Before beta |
+| --- | --- |
+| Repository maintainer | Confirm branch rules and required status checks, review protection for workflow changes, and ensure fork PRs have no deployment credentials. |
+| Fly operator | Confirm the app-scoped deploy token, Node 24 runtime, verified database TLS, restricted role cutover, and health and authentication smoke results. |
+| Supabase operator | Confirm migrations and effective role grants, RLS, Data API disablement, and backup retention and restore procedure. |
+| Frontend and email operators | Confirm Vercel response headers, invite and reset email delivery, and provider link rewriting with synthetic accounts. |
+| Monitoring and incident owners | Confirm hosted Sentry accepts only expected safe telemetry, restrict audit record access, agree on retention, and rehearse rollback and credential rotation with synthetic data. |
+
 ## Lessons
 
 - 2026-12-06 · Production incident: The database security merge triggered Fly deployment before DATABASE_CA_CERT was provisioned. Startup rejected the missing PEM and Fly timed out waiting for health. The operator installed the verified Supabase CA and redeployed, then reported HTTP 200 on /ready and /api/posts and passing Fly health checks.

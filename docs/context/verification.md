@@ -74,7 +74,7 @@ The MA-001 post access regression runs with root npm test. See [Post access](pos
 For database permission and verified TLS regressions, see the disposable PostgreSQL procedure in [Database access](database-access.md#local-verification). Root npm test also checks readiness routing, pool timeouts, and production and fixture DSN validation without external services. Run the focused suites with `npm --prefix backend test -- --runInBand health.test.ts connection.test.ts`. Both suites existed at the implementation run start and are used as the baseline proof selectors.
 
 
-Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, delayed subprocess input, Fly failure handling, workflow order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
+Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, delayed subprocess input, Fly failure handling, full Fly setup action commit SHA, workflow order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
 
 
 Use the [production verification checklist](deployment.md#production-verification) for an authorized release. The public workflow smoke cannot verify authenticated logout or revoked-token rejection. For a restricted-role cutover, run both database regressions after applying migrations in order and follow the [cutover runbook](database-access.md#hosted-rollout-rotation-and-rollback).
