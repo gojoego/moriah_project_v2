@@ -87,6 +87,8 @@ Run the post visibility, resource repository and authentication runtime suites o
 
 The reset browser case checks no-referrer, no-store, and removal of a synthetic fragment credential from the active URL. Hosted response headers and email-link rewriting remain operator checks.
 
+The current browser session transport is documented in [Authentication](authentication.md#browser-session-transport). Session tests verify database-backed authorization and replay rejection. A future cookie cutover also needs credentialed-origin, CSRF, and browser lifecycle tests.
+
 ## Lessons
 
 - 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.
