@@ -61,3 +61,34 @@ END
 $$;
 
 ROLLBACK;
+
+\echo Checking fixed-snapshot isolation
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+INSERT INTO public.users (id, email, password, display_name, role) VALUES
+    ('10000000-0000-4000-8000-000000000001', 'synthetic-admin1@example.invalid', 'synthetic', 'One', 'admin'),
+    ('10000000-0000-4000-8000-000000000002', 'synthetic-admin2@example.invalid', 'synthetic', 'Two', 'admin');
+DO $$
+BEGIN
+    BEGIN
+        UPDATE public.users SET role = 'user' WHERE id = '10000000-0000-4000-8000-000000000001';
+        RAISE EXCEPTION 'REPEATABLE READ allowed administrator demotion';
+    EXCEPTION WHEN feature_not_supported THEN NULL;
+    END;
+END
+$$;
+ROLLBACK;
+
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+INSERT INTO public.users (id, email, password, display_name, role) VALUES
+    ('10000000-0000-4000-8000-000000000001', 'synthetic-admin1@example.invalid', 'synthetic', 'One', 'admin'),
+    ('10000000-0000-4000-8000-000000000002', 'synthetic-admin2@example.invalid', 'synthetic', 'Two', 'admin');
+DO $$
+BEGIN
+    BEGIN
+        DELETE FROM public.users WHERE id = '10000000-0000-4000-8000-000000000001';
+        RAISE EXCEPTION 'SERIALIZABLE allowed administrator deletion';
+    EXCEPTION WHEN feature_not_supported THEN NULL;
+    END;
+END
+$$;
+ROLLBACK;
