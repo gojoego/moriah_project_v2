@@ -164,3 +164,11 @@ export async function deletePost(id: string, actorId: string) {
 
     return result.rows[0] ?? null;
 }
+export async function getOwnedPublishedPostIds(actorId: string, ids: string[]): Promise<string[]> {
+    const result = await pool.query<{ id: string }>(
+        `SELECT id FROM posts
+         WHERE author_id = $1 AND id = ANY($2::uuid[]) AND status = 'published'`,
+        [actorId, ids],
+    );
+    return result.rows.map(row => row.id);
+}

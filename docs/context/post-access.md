@@ -17,6 +17,8 @@ Public lists have a default page of 20 and accept up to 50 rows, an optional pub
 
 Owners can choose to delete every remembrance with their account or retain only published posts with the account link cleared. Unpublished content is always removed during account deletion.
 
+Public post pages request owner actions through authenticated `POST /api/posts/me/ownership`. The endpoint accepts up to 50 displayed UUIDs and returns only matching published IDs for the current account. The client binds the read to its bearer and discards responses after a token change. It requests ownership separately for each newly displayed page.
+
 The optional post SQL fixture includes a distinct administrator and session version. It creates the public audit relation in the administrative test transaction, verifies the real audit insert, and rolls back the fixture.
 
 ## Lessons

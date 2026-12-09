@@ -15,6 +15,7 @@ import type { PublicPost } from "@/types/post";
 
 import { fetchOwnedPostIds, fetchPosts } from "@/lib/api/posts";
 
+import { getToken } from "@/lib/auth";
 import { ROUTES } from "@/constants/routes";
 
 
@@ -23,6 +24,7 @@ export default function HomePage() {
     const [posts, setPosts] = useState<PublicPost[]>([]);
     const [ownedPostIds, setOwnedPostIds] = useState<ReadonlySet<string>>(new Set());
 
+    const [ownershipToken, setOwnershipToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -32,9 +34,16 @@ export default function HomePage() {
         setError(null);
 
         try {
+            const token = getToken();
             const recentPosts = await fetchPosts(5);
 
             setPosts(recentPosts);
+            try {
+                setOwnedPostIds(await fetchOwnedPostIds(recentPosts.map(post => post.id), token));
+                setOwnershipToken(token);
+            } catch {
+                setOwnedPostIds(new Set());
+            }
 
         } catch (err: unknown) {
 
@@ -50,25 +59,8 @@ export default function HomePage() {
     }
 
 
-    async function loadOwnedPosts() {
-        try {
-            setOwnedPostIds(await fetchOwnedPostIds());
-        } catch {
-            setOwnedPostIds(new Set());
-        }
-    }
-
     useEffect(() => {
-
-        async function loadHomePageData() {
-            await Promise.allSettled([
-                loadRecentPosts(),
-                loadOwnedPosts(),
-            ]);
-        }
-
-        loadHomePageData();
-
+        void loadRecentPosts();
     }, []);
 
 
@@ -98,7 +90,7 @@ export default function HomePage() {
         return (
             <PostList
                 posts={posts}
-                ownedPostIds={ownedPostIds}
+                ownedPostIds={getToken() === ownershipToken ? ownedPostIds : undefined}
             />
         );
     }

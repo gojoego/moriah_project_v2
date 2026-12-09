@@ -89,6 +89,29 @@ describe("Post visibility and ownership", () => {
         expect(query).toHaveBeenCalledWith(expect.stringContaining("AND p.status = 'published'"), [id]);
     });
 
+    it("returns only requested, published post IDs owned by the current session", async () => {
+        const path = "/api/posts/me/ownership";
+        await request(app).post(path).send({ ids: [published] }).expect(401);
+        const auth = authorization(owner);
+        await request(app).post(path).set("Authorization", auth)
+            .send({ ids: Array(51).fill(published) }).expect(400);
+        await request(app).post(path).set("Authorization", auth)
+            .send({ ids: ["invalid"] }).expect(400);
+        expect(query).not.toHaveBeenCalled();
+
+        const ids = [published, draft, hidden, anonymous, missing];
+        mockRows({ id: published });
+        const found = await request(app).post(path).set("Authorization", auth).send({ ids }).expect(200);
+        expect(found.body).toEqual([published]);
+        expect(found.headers["cache-control"]).toBe("no-store");
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("id = ANY"), [owner, ids]);
+
+        mockRows();
+        const otherAccount = await request(app).post(path)
+            .set("Authorization", authorization(other)).send({ ids }).expect(200);
+        expect(otherAccount.body).toEqual([]);
+    });
+
     it("limits the default public page and rejects excessive pagination", async () => {
         mockRows({
             id: published,

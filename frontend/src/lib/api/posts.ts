@@ -58,11 +58,19 @@ export async function fetchMyPosts(): Promise<Post[]> {
     return handleResponse<Post[]>(res);
 }
 
-export async function fetchOwnedPostIds(): Promise<ReadonlySet<string>> {
-    const token = getToken();
-    if (!token) return new Set();
-    const posts = await fetchMyPosts();
-    return new Set(getToken() === token ? posts.map(post => post.id) : []);
+export async function fetchOwnedPostIds(ids: string[], token: string | null): Promise<ReadonlySet<string>> {
+    if (!token || ids.length === 0 || getToken() !== token) return new Set();
+    const response = await fetch(`${API_BASE_URL}/api/posts/me/ownership`, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ids }),
+    });
+    const ownedIds = await handleResponse<string[]>(response);
+    return new Set(getToken() === token ? ownedIds : []);
 }
 
 export async function createPost(

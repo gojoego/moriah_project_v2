@@ -6,12 +6,14 @@ import type { PublicPostListItem } from "@/types/post";
 import { fetchOwnedPostIds, fetchPosts, publicPostPageSize } from "@/lib/api/posts";
 import { ErrorState } from "@/components/ui/ErrorState";
 import Link from "next/link";
+import { getToken } from "@/lib/auth";
 
 export default function PostsPage() {
     const [posts, setPosts] = useState<PublicPostListItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [ownedPostIds, setOwnedPostIds] = useState<ReadonlySet<string>>(new Set());
+    const [ownershipToken, setOwnershipToken] = useState<string | null>(null);
     const [hasMore, setHasMore] = useState(false);
     const [loadingMore, setLoadingMore] = useState(false);
     const [pageError, setPageError] = useState(false);
@@ -21,12 +23,14 @@ export default function PostsPage() {
         setError(null); 
 
         try {
+            const token = getToken();
             const posts = await fetchPosts();
             setPosts(posts);
             setHasMore(posts.length === publicPostPageSize);
 
             try {
-                setOwnedPostIds(await fetchOwnedPostIds());
+                setOwnedPostIds(await fetchOwnedPostIds(posts.map(post => post.id), token));
+                setOwnershipToken(token);
             } catch {
                 setOwnedPostIds(new Set());
             }
@@ -54,6 +58,7 @@ export default function PostsPage() {
         setPageError(false);
 
         try {
+            const token = getToken();
             const next = await fetchPosts(publicPostPageSize, {
                 id: lastPost.id,
                 created_at: lastPost.cursor_created_at
@@ -61,6 +66,18 @@ export default function PostsPage() {
 
             setPosts(previous => [...previous, ...next]);
             setHasMore(next.length === publicPostPageSize);
+            try {
+                const owned = await fetchOwnedPostIds(next.map(post => post.id), token);
+                if (getToken() === token) {
+                    setOwnedPostIds(previous => new Set([
+                        ...(ownershipToken === token ? previous : []),
+                        ...owned,
+                    ]));
+                    setOwnershipToken(token);
+                }
+            } catch {
+                // A failed lookup leaves the newly displayed posts without owner actions.
+            }
         } catch {
             setPageError(true);
         } finally {
@@ -103,7 +120,7 @@ export default function PostsPage() {
 
             <PostList 
                 posts={posts}
-                ownedPostIds={ownedPostIds}
+                ownedPostIds={getToken() === ownershipToken ? ownedPostIds : undefined}
             />
             {hasMore && (
                 <button className="mt-6 rounded border px-4 py-2" type="button" disabled={loadingMore} onClick={loadMore}>
