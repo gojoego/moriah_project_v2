@@ -26,9 +26,14 @@ export function DeleteAccountForm({ token }: { token: string }) {
         setError("");
         try {
             await deleteOwnAccount(token, password, preference);
-            if (getToken() !== token) return;
-            removeToken();
-            window.location.replace(ROUTES.LOGIN);
+
+            if (getToken() === token) {
+                removeToken();
+                window.location.replace(ROUTES.LOGIN);
+            } else {
+                window.alert("Your account has been successfully deleted.");
+                window.location.reload();
+            }
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to delete your account.");
         } finally {
