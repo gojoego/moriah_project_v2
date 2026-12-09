@@ -69,7 +69,6 @@ export default async function PostDetailPage({
 
                     <EditPostButton
                         postId={post.id}
-                        authorId={post.author_id}
                     />
 
                 </div>

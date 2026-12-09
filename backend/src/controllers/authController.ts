@@ -3,15 +3,28 @@ import { revokeAccountSessions } from "../db/queries/users";
 
 import { Request, Response, NextFunction } from "express";
 
-import { signupSchema, loginSchema } from "../schemas/auth";
+import { signupSchema, loginSchema, requestSignupCodeSchema } from "../schemas/auth";
 import { getZodErrorMessage } from "../utils/zod";
 import { 
-    signupService, 
+    signupService,
+    requestSignupCode,
     loginService, 
     forgotPasswordService, 
     resetPasswordService
 } from "../services/authService";
 import { forgotPasswordSchema, resetPasswordSchema } from "../schemas/passwordReset";
+
+export async function signupCodeController(req: Request, res: Response, next: NextFunction) {
+    const parsed = requestSignupCodeSchema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "Invalid email address" });
+
+    try {
+        await requestSignupCode(parsed.data.email);
+        return res.status(202).json({ message: "If this email can register, a verification code will be sent." });
+    } catch (error) {
+        next(error);
+    }
+}
 
 export async function signupController(
     req: Request, 
@@ -35,9 +48,9 @@ export async function signupController(
             });
         }
 
-        if (result.status === "duplicate_email") {
+        if (result.status === "duplicate_email" || result.status === "invalid_verification") {
             return res.status(400).json({
-                error: "Invalid signup credentials",
+                error: "Invalid or expired signup verification code",
             });
         }
         

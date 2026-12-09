@@ -23,6 +23,15 @@ export async function loginUser(
     return handleResponse<LoginResponse>(response);
 }
 
+export async function requestSignupCode(email: string): Promise<{ message: string }> {
+    const response = await fetch(`${API_BASE_URL}/api/auth/signup/code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+    });
+    return handleResponse<{ message: string }>(response);
+}
+
 export async function signupUser(data: SignupInput): Promise<SignupResponse> {
     const response = await fetch(
         `${API_BASE_URL}/api/auth/signup`,

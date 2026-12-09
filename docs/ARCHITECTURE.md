@@ -63,7 +63,7 @@ Database access is managed by the backend. Privileged database credentials must 
 
 ### Transactional Email
 
-Resend provides transactional email delivery, including password recovery emails.
+Resend provides transactional email delivery, including mailbox challenges for invite-only registration and password recovery.
 
 ## 3. System Diagram
 
@@ -85,7 +85,7 @@ flowchart TD
 
 The application uses JWT-based authentication.
 
-After login or signup, the frontend stores the issued token and refreshes the shared authenticated user before navigating to the profile page. Logout clears both the token and the shared user state before navigating to login. The profile page redirects unauthenticated users to login.
+Invite-only signup requires mailbox verification and legal acceptance. Login and verified signup issue database-backed bearer sessions. Protected requests check the current account, role and session version. Logout revokes the account session version before clearing browser state and returning to login. See [Authentication](context/authentication.md) for the browser storage trade-off and rollback requirements.
 
 Authentication responsibilities include:
 
@@ -96,7 +96,7 @@ Authentication responsibilities include:
 - Protected API routes
 - Password recovery
 
-Authorization is enforced by the backend using user roles and resource ownership.
+Authorization is enforced by the backend using user roles and resource ownership. Administrative mutations produce protected audit rows, and PostgreSQL protects the last administrator. Account owners can delete their account and choose whether published posts remain publicly visible without the account association. See [Beta security readiness](context/beta-security-readiness.md) for verification and rollout.
 
 User roles include:
 

@@ -11,20 +11,20 @@ import {
 import { PostList } from "@/components/posts/PostList";
 import { ErrorState } from "@/components/ui/ErrorState";
 
-import { Post } from "@/types/post";
-import { CurrentUser } from "@/types/auth";
+import type { PublicPost } from "@/types/post";
 
-import { fetchPosts } from "@/lib/api/posts";
-import { getCurrentUser } from "@/lib/api/users";
+import { fetchOwnedPostIds, fetchPosts } from "@/lib/api/posts";
 
+import { getToken } from "@/lib/auth";
 import { ROUTES } from "@/constants/routes";
 
 
 export default function HomePage() {
 
-    const [posts, setPosts] = useState<Post[]>([]);
-    const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+    const [posts, setPosts] = useState<PublicPost[]>([]);
+    const [ownedPostIds, setOwnedPostIds] = useState<ReadonlySet<string>>(new Set());
 
+    const [ownershipToken, setOwnershipToken] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -34,9 +34,16 @@ export default function HomePage() {
         setError(null);
 
         try {
+            const token = getToken();
             const recentPosts = await fetchPosts(5);
 
             setPosts(recentPosts);
+            try {
+                setOwnedPostIds(await fetchOwnedPostIds(recentPosts.map(post => post.id), token));
+                setOwnershipToken(token);
+            } catch {
+                setOwnedPostIds(new Set());
+            }
 
         } catch (err: unknown) {
 
@@ -52,29 +59,8 @@ export default function HomePage() {
     }
 
 
-    async function loadCurrentUser() {
-        try {
-            const user = await getCurrentUser();
-
-            setCurrentUser(user);
-
-        } catch {
-            setCurrentUser(null);
-        }
-    }
-
-
     useEffect(() => {
-
-        async function loadHomePageData() {
-            await Promise.allSettled([
-                loadRecentPosts(),
-                loadCurrentUser(),
-            ]);
-        }
-
-        loadHomePageData();
-
+        void loadRecentPosts();
     }, []);
 
 
@@ -104,7 +90,7 @@ export default function HomePage() {
         return (
             <PostList
                 posts={posts}
-                currentUserId={currentUser?.id}
+                ownedPostIds={getToken() === ownershipToken ? ownedPostIds : undefined}
             />
         );
     }

@@ -6,7 +6,8 @@ import {
     forgotPasswordAccountRateLimiter } from "../../middleware/rateLimit";
 
 import {
-    signupController, 
+    signupController,
+    signupCodeController,
     loginController,
     logoutController,
     forgotPasswordController,
@@ -15,8 +16,13 @@ import {
 
 const router = Router();
 
+router.use((_req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+});
 router.use(rateLimiter);
 
+router.post("/signup/code", signupCodeController);
 router.post("/signup", signupController);
 
 router.post(

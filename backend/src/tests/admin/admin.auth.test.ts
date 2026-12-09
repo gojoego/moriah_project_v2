@@ -30,6 +30,7 @@ jest.mock("../../db/queries/admin", () => ({
 
 import {
     getAllUsersAdmin,
+    updateUserRole,
 } from "../../db/queries/admin";
 
 
@@ -42,6 +43,15 @@ describe("Admin authorization", () => {
         jest.clearAllMocks();
     });
 
+
+    it("reports a conflict when the last administrator cannot be demoted", async () => {
+        getSessionAccount.mockResolvedValue({ id, role: "admin", session_version: version });
+        jest.mocked(updateUserRole).mockRejectedValueOnce({ code: "23514", constraint: "last_administrator" });
+        const response = await request(app).patch(`/api/admin/users/${id}/role`)
+            .set("Authorization", `Bearer ${token()}`).send({ role: "user" });
+        expect(response.status).toBe(409);
+        expect(response.body).toEqual({ error: "The last administrator cannot be removed or demoted." });
+    });
 
     it("rejects a signed administrative token for a deleted account", async () => {
         getSessionAccount.mockResolvedValue(null);

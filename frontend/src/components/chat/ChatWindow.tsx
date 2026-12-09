@@ -242,7 +242,8 @@ export default function ChatWindow({
                             text-destructive
                         "
                     >
-                        {error}
+                        {error}{" "}
+                        If you&apos;re in the U.S., call or text <a href="tel:988" className="underline">988</a> for immediate support.
                     </p>
                 )}
 

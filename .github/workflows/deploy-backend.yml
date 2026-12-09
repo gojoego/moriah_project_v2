@@ -34,7 +34,7 @@ jobs:
           package-manager-cache: false
 
       - name: Setup Flyctl
-        uses: superfly/flyctl-actions/setup-flyctl@master
+        uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # Node 24 action runtime
 
       - name: Check required Fly secret names
         shell: bash

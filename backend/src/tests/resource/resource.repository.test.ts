@@ -1,3 +1,5 @@
+import request from "supertest";
+import app from "../../app";
 import { pool } from "../../db";
 
 import { getAllResources } from "../../db/queries/resource";
@@ -47,6 +49,20 @@ describe("getAllResources", () => {
         const result = await getAllResources();
 
         expect(result).toEqual(mockResources);
+        expect(mockPoolQuery).toHaveBeenCalledWith(expect.stringContaining("LIMIT $1"), [50]);
+    });
+
+    it("rejects expensive searches and throttles resource requests before additional SQL", async () => {
+        const client = "192.0.2.88";
+        await request(app).get("/api/resource").query({ search: "a".repeat(121) })
+            .set("X-Forwarded-For", "192.0.2.89").expect(400);
+        expect(mockPoolQuery).not.toHaveBeenCalled();
+
+        for (let attempt = 0; attempt < 60; attempt++) {
+            await request(app).get("/api/resource").set("X-Forwarded-For", client).expect(200);
+        }
+        await request(app).get("/api/resource").set("X-Forwarded-For", client).expect(429);
+        expect(mockPoolQuery).toHaveBeenCalledTimes(60);
     });
 
     it("adds a category filter", async () => {
@@ -59,7 +75,7 @@ describe("getAllResources", () => {
 
         expect(query).toContain("category = $1");
 
-        expect(values).toEqual(["grief_support"]);
+        expect(values).toEqual(["grief_support", 50]);
     });
 
     it("adds a resourceType filter", async () => {
@@ -72,7 +88,7 @@ describe("getAllResources", () => {
 
         expect(query).toContain("resource_type = $1");
 
-        expect(values).toEqual(["peer_support"]);
+        expect(values).toEqual(["peer_support", 50]);
     });
 
     it("uses ANY for audience filters", async () => {
@@ -85,7 +101,7 @@ describe("getAllResources", () => {
 
         expect(query).toContain("$1 = ANY(audience)");
 
-        expect(values).toEqual(["adults"]);
+        expect(values).toEqual(["adults", 50]);
     });
 
     it("uses ANY for format filters", async () => {
@@ -98,7 +114,7 @@ describe("getAllResources", () => {
 
         expect(query).toContain("$1 = ANY(format)");
 
-        expect(values).toEqual(["online"]);
+        expect(values).toEqual(["online", 50]);
     });
 
     it("searches name, description, and tags", async () => {
@@ -121,7 +137,7 @@ describe("getAllResources", () => {
             "array_to_string(tags, ' ') ILIKE $1"
         );
 
-        expect(values).toEqual(["%grief%"]);
+        expect(values).toEqual(["%grief%", 50]);
     });
 
     it("adds limit and offset", async () => {

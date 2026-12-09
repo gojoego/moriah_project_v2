@@ -1,15 +1,18 @@
 import { z } from "zod";
 
-export const signupSchema = z.object({
-    email: z
-        .string()
-        .trim()
-        .toLowerCase()
-        .pipe(z.email("Invalid email address")),
+export const newPasswordSchema = z.string()
+    .min(8, "Passwords must be 8 characters or more")
+    .refine(value => Buffer.byteLength(value, "utf8") <= 72, "Password must be at most 72 UTF-8 bytes");
 
-    password: z
-        .string()
-        .min(8, "Passwords must be 8 characters or more"),
+const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Invalid email address"));
+
+export const requestSignupCodeSchema = z.object({ email: emailSchema });
+
+export const signupSchema = z.object({
+    email: emailSchema,
+    verificationCode: z.string().trim().regex(/^[a-f0-9]{32}$/).optional(),
+
+    password: newPasswordSchema,
 
     displayName: z
         .string()

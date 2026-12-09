@@ -21,7 +21,7 @@ The preflight uses `flyctl secrets list --json`. A nonzero Fly CLI exit stops de
 
 The workflow expects 200 from /health, /ready and /api/posts?limit=1, and 401 from /api/users/me without a credential. It retries only unsuccessful checks, up to six attempts with five-second request deadlines and five seconds between attempts. It never reads response bodies, follows redirects or writes application data. A persistent mismatch fails the workflow after deployment, so an operator must check current traffic and decide whether to roll back. Public HTTP checks do not establish the version or health of every Machine.
 
-1. Before deployment, confirm the hosted migration history includes the database-access and account-session migrations. Confirm that the configured runtime role can read and update `users.session_version`, that the Fly DSN and CA still support verified TLS, and that production uses the existing JWT secret with E2E disabled. Record the approved rollback image digest and matching frontend release. Coordinate backend and frontend rollout. Tokens issued before session versioning require a fresh sign-in.
+1. Before deployment, confirm the hosted migration history includes the database-access and account-session migrations. Verify migration history before the role cutover. See [Database access](database-access.md#hosted-rollout-rotation-and-rollback) for sequencing and rollback. Confirm that the configured runtime role can read and update `users.session_version`, that the Fly DSN and CA still support verified TLS, and that production uses the existing JWT secret with E2E disabled. Record the approved rollback image digest and matching frontend release. Coordinate backend and frontend rollout. Tokens issued before session versioning require a fresh sign-in.
 2. After deployment, check Fly Machine health and review the smoke step. To repeat it from the repository root, run `node backend/scripts/deployment-check.mjs smoke "$BACKEND_ORIGIN"` with the approved backend HTTPS origin.
 3. With an approved, dedicated non-admin test account in a private browser session, sign in through the frontend. Confirm login responds with HTTP 200, the browser reaches `/user_profile`, and `GET /api/users/me` with the new bearer returns HTTP 200 for that account. Keep the bearer transiently in the browser or an approved private client.
 4. Log out through the frontend. Confirm `POST /api/auth/logout` returns HTTP 204, the browser returns to `/auth/login`, and the browser token is removed. Immediately replay the **same** bearer against `GET /api/users/me` and require HTTP 401. Record statuses and the release identifier only. Clear the test session and discard the bearer. Avoid exporting network traces, response bodies or credentials. Logout revokes all sessions for the test account.
@@ -35,6 +35,22 @@ Once authorized, deploy the approved backend image from `backend` with `flyctl d
 ### Pre-merge boundary
 
 The existing Full Stack CI job exercises the new local checks through root npm test with synthetic inputs. It can be required in the main ruleset under its existing name, with the rest of the existing required checks kept intact. An actual Fly inventory check needs authorized Fly access and therefore stays on trusted main. A required pre-merge inventory check would need a separately protected, trusted workflow or an authorized deployment reviewer. Do not use pull_request_target to run or load PR code with production credentials. A post-merge Deploy Backend status cannot serve as a required PR check. For a protected pre-merge check, manually configure and test the ruleset and eligible deployment environment in GitHub. Manual deployment approval and staging remain roadmap work.
+
+### Hosted release evidence
+
+The Fly setup action is pinned to its upstream Node 24 commit. The setup action's Fly CLI version still follows its upstream default. Review future action updates and verify the installer in GitHub Actions before promoting a release.
+
+Record the verifier and actual date for each check in the release handoff. These checks are pending until executed in an authorized environment.
+
+| Owner | Before beta |
+| --- | --- |
+| Repository maintainer | Confirm branch rules and required status checks, review protection for workflow changes, and ensure fork PRs have no deployment credentials. |
+| Fly operator | Confirm the app-scoped deploy token, Node 24 runtime, verified database TLS, restricted role cutover, and health and authentication smoke results. |
+| Supabase operator | Confirm migrations and effective role grants, RLS, Data API disablement, and backup retention and restore procedure. |
+| Frontend and email operators | Confirm Vercel response headers, invite and reset email delivery, and provider link rewriting with synthetic accounts. |
+| Monitoring and incident owners | Confirm hosted Sentry accepts only expected safe telemetry, restrict audit record access, agree on retention, and rehearse rollback and credential rotation with synthetic data. |
+
+The consolidated [beta security handoff](beta-security-readiness.md) identifies remaining hosted evidence and the order for applying new migrations before deployment.
 
 ## Lessons
 

@@ -10,11 +10,18 @@ import {
 
 import { CreatePostInput, UpdatePostInput } from "../schemas/posts"
 
-export async function getAllPostsService(options?: {
-    limit?: number;
-    offset?: number;
-}) {
-    return getAllPosts(options);
+import { Pagination } from "../schemas/pagination";
+
+function publicPost({ id, deceased_name, background, content, status, created_at, author_name }:
+    NonNullable<Awaited<ReturnType<typeof getPublishedPostById>>>) {
+    return { id, deceased_name, background, content, status, created_at, author_name };
+}
+
+export async function getAllPostsService(options: Pagination) {
+    return (await getAllPosts(options)).map(post => ({
+        ...publicPost(post),
+        cursor_created_at: post.cursor_created_at
+    }));
 }
 
 export async function getMyPostsService(userId: string) {
@@ -22,7 +29,8 @@ export async function getMyPostsService(userId: string) {
 } 
 
 export async function getPostsByIdService(id: string) {
-    return getPublishedPostById(id);
+    const post = await getPublishedPostById(id);
+    return post && publicPost(post);
 }
 
 export async function createPostService(

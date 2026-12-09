@@ -62,10 +62,8 @@ export async function getAllResources(
 
     query += ` ORDER BY name ASC, id ASC`;
 
-    if (options?.limit !== undefined) {
-        values.push(options.limit);
-        query += ` LIMIT $${values.length}`;
-    }
+    values.push(options?.limit ?? 50);
+    query += ` LIMIT $${values.length}`;
 
     if (options?.offset !== undefined) {
         values.push(options.offset);

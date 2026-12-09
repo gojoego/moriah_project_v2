@@ -1,7 +1,7 @@
 "use client";
 
-import { useSearchParams, useRouter} from "next/navigation";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
 
 import { resetPassword } from "@/lib/api/auth";
 import { ROUTES } from "@/constants/routes";
@@ -11,16 +11,24 @@ import { Button } from "@/components/ui/button";
 export default function ResetPasswordForm(){
     const router = useRouter();
 
-    const searchParams = useSearchParams();
-    const token = searchParams.get("token");
+    const [token, setToken] = useState<string | null>();
+    const readResetLink = useCallback((form: HTMLFormElement | null) => {
+        if (!form) return;
+        const url = new URL(window.location.href);
+        const value = new URLSearchParams(url.hash.slice(1)).get("token") ?? url.searchParams.get("token");
 
+        if (value !== null) {
+            window.history.replaceState(window.history.state, "", url.pathname);
+            setToken(/^[a-f0-9]{64}$/.test(value) ? value : null);
+        } else {
+            setToken(previous => previous === undefined ? null : previous);
+        }
+    }, []);
 
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
 
-    const [error, setError] = useState<string | null>(
-        token ? null : "Missing reset token. Please use the link from your email."
-    );
+    const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -66,6 +74,7 @@ export default function ResetPasswordForm(){
     return (
         <main className="mx-auto max-w-md px-4 py-16">
             <form
+                ref={readResetLink}
                 onSubmit={handleSubmit}
                 className="space-y-6"
             >
@@ -115,7 +124,7 @@ export default function ResetPasswordForm(){
                     />
                 </div>
 
-                <ErrorMessage message={error}/>
+                <ErrorMessage message={error ?? (token === null ? "Missing reset token. Please use the link from your email." : null)}/>
 
                 <Button
                     type="submit"

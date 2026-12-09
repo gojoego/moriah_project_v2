@@ -2,34 +2,37 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { PostList } from "@/components/posts/PostList";
-import { Post } from "@/types/post";
-import { fetchPosts } from "@/lib/api/posts";
-import {
-    getCurrentUser
-} from "@/lib/api/users"
+import type { PublicPostListItem } from "@/types/post";
+import { fetchOwnedPostIds, fetchPosts, publicPostPageSize } from "@/lib/api/posts";
 import { ErrorState } from "@/components/ui/ErrorState";
 import Link from "next/link";
-import { CurrentUser } from "@/types/auth";
+import { getToken } from "@/lib/auth";
 
 export default function PostsPage() {
-    const [posts, setPosts] = useState<Post[]>([]);
+    const [posts, setPosts] = useState<PublicPostListItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
+    const [ownedPostIds, setOwnedPostIds] = useState<ReadonlySet<string>>(new Set());
+    const [ownershipToken, setOwnershipToken] = useState<string | null>(null);
+    const [hasMore, setHasMore] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
+    const [pageError, setPageError] = useState(false);
 
     const loadPosts = useCallback(async () => {
         setLoading(true);
         setError(null); 
 
         try {
+            const token = getToken();
             const posts = await fetchPosts();
             setPosts(posts);
+            setHasMore(posts.length === publicPostPageSize);
 
             try {
-                const user = await getCurrentUser();
-                setCurrentUser(user);
+                setOwnedPostIds(await fetchOwnedPostIds(posts.map(post => post.id), token));
+                setOwnershipToken(token);
             } catch {
-                setCurrentUser(null);
+                setOwnedPostIds(new Set());
             }
         } catch (err: unknown) {
             if (err instanceof Error) {
@@ -43,8 +46,44 @@ export default function PostsPage() {
     }, []);
 
     useEffect(() => {
-        loadPosts();
+        void loadPosts();
     }, [loadPosts]);
+
+    async function loadMore() {
+        const lastPost = posts.at(-1);
+
+        if (!lastPost || loadingMore) return;
+
+        setLoadingMore(true);
+        setPageError(false);
+
+        try {
+            const token = getToken();
+            const next = await fetchPosts(publicPostPageSize, {
+                id: lastPost.id,
+                created_at: lastPost.cursor_created_at
+            });
+
+            setPosts(previous => [...previous, ...next]);
+            setHasMore(next.length === publicPostPageSize);
+            try {
+                const owned = await fetchOwnedPostIds(next.map(post => post.id), token);
+                if (getToken() === token) {
+                    setOwnedPostIds(previous => new Set([
+                        ...(ownershipToken === token ? previous : []),
+                        ...owned,
+                    ]));
+                    setOwnershipToken(token);
+                }
+            } catch {
+                // A failed lookup leaves the newly displayed posts without owner actions.
+            }
+        } catch {
+            setPageError(true);
+        } finally {
+            setLoadingMore(false);
+        }
+    }
 
     if (loading) {
         return <div className="text-center py-12">Loading posts...</div>;
@@ -81,8 +120,14 @@ export default function PostsPage() {
 
             <PostList 
                 posts={posts}
-                currentUserId={currentUser?.id} 
-            />    
+                ownedPostIds={getToken() === ownershipToken ? ownedPostIds : undefined}
+            />
+            {hasMore && (
+                <button className="mt-6 rounded border px-4 py-2" type="button" disabled={loadingMore} onClick={loadMore}>
+                    {loadingMore ? "Loading stories…" : "Load more stories"}
+                </button>
+            )}
+            {pageError && <p role="alert" className="mt-2 text-sm">Could not load more stories. Please try again.</p>}
         </main>
     )
 }

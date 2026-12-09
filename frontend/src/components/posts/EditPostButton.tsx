@@ -5,59 +5,24 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 
-import { getCurrentUser } from "@/lib/api/users";
+import { fetchMyPostById } from "@/lib/api/posts";
+import { useAuth } from "@/hooks/useAuth";
 
-import { CurrentUser } from "@/types/auth";
-
-interface EditPostButtonProps {
-    postId: string;
-    authorId: string;
-}
-
-export function EditPostButton({
-    postId,
-    authorId,
-}: EditPostButtonProps) {
-    const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
-    const [isLoading, setIsLoading] = useState(true);
+export function EditPostButton({ postId }: { postId: string }) {
+    const { user } = useAuth();
+    const actorId = user?.id;
+    const [permission, setPermission] = useState<{ postId: string; actorId: string }>();
 
     useEffect(() => {
-        let isCurrent = true;
+        if (!actorId) return;
+        let active = true;
+        fetchMyPostById(postId)
+            .then(() => { if (active) setPermission({ postId, actorId }); })
+            .catch(() => { if (active) setPermission(undefined); });
+        return () => { active = false; };
+    }, [postId, actorId]);
 
-        async function loadCurrentUser() {
-            try {
-                const user = await getCurrentUser();
-
-                if (isCurrent) {
-                    setCurrentUser(user);
-                }
-            } catch {
-                if (isCurrent) {
-                    setCurrentUser(null);
-                }
-            } finally {
-                if (isCurrent) {
-                    setIsLoading(false);
-                }
-            }
-        }
-
-        loadCurrentUser();
-
-        return () => {
-            isCurrent = false;
-        };
-    }, []);
-
-    if (isLoading) {
-        return null;
-    }
-
-    const isOwner = currentUser?.id === authorId;
-
-    if (!isOwner) {
-        return null;
-    }
+    if (!permission || permission.postId !== postId || permission.actorId !== actorId) return null;
 
     return (
         <Button

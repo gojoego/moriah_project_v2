@@ -2,11 +2,11 @@ import { Response, NextFunction } from "express";
 
 import { AuthRequest } from "../types/auth";
 
-import { getUserByIdService, updateDisplayNameService } from "../services/usersService";
+import { getUserByIdService, updateDisplayNameService, deleteOwnAccount } from "../services/usersService";
 
 import { getZodErrorMessage } from "../utils/zod"
 
-import { updateDisplayNameSchema } from "../schemas/users"
+import { updateDisplayNameSchema, deleteAccountSchema } from "../schemas/users"
 
 export async function getUserByIdController(
     req: AuthRequest,
@@ -68,4 +68,25 @@ export async function updateDisplayNameController(
         email: updatedUser.email,
         role: updatedUser.role,
     });
+}
+
+export async function deleteOwnAccountController(req: AuthRequest, res: Response, next: NextFunction) {
+    if (!req.user) return res.status(401).json({ error: "Unauthorized" });
+    const parsed = deleteAccountSchema.safeParse(req.body);
+    if (!parsed.success) {
+        return res.status(400).json({ error: "Provide your password and a remembrance preference." });
+    }
+
+    try {
+        const { password, remembrances } = parsed.data;
+        const deleted = await deleteOwnAccount(req.user, password, remembrances === "preserve");
+        if (!deleted) return res.status(403).json({ error: "Unable to verify your account or password." });
+        return res.status(204).end();
+    } catch (error) {
+        if (error && typeof error === "object" && "constraint" in error &&
+            error.constraint === "last_administrator") {
+            return res.status(409).json({ error: "The last administrator cannot delete their account." });
+        }
+        next(error);
+    }
 }

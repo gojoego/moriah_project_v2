@@ -64,6 +64,7 @@ export const resourceQuerySchema = z.object({
         .string()
         .trim()
         .min(1)
+        .max(120)
         .optional(),
 
     limit: z.coerce
@@ -77,6 +78,7 @@ export const resourceQuerySchema = z.object({
         .number()
         .int()
         .nonnegative()
+        .max(1000)
         .optional(),
 });
 

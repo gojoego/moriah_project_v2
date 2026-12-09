@@ -1,5 +1,8 @@
 \set ON_ERROR_STOP on
 BEGIN;
+-- The last-administrator guard must not interfere with this fixture's role changes.
+INSERT INTO public.users (email, password, display_name, role)
+    VALUES ('session-admin@example.invalid', 'synthetic hash', 'Fixture admin', 'admin');
 SET LOCAL ROLE moriah_app;
 DO $$
 DECLARE

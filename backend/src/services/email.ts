@@ -17,40 +17,56 @@ export async function sendPasswordResetEmail(
 
     const resend = new Resend(apiKey);
 
-    const { error } = await resend.emails.send({
-        from: fromEmail,
-        to: email,
-        subject: "Reset your Moriah Project password",
-        text:
-            [
-                "You requested a password reset.",
-                "",
-                "Reset your password here:",
-                "",
-                resetUrl,
-                "",
-                "If you did not request this, you can safely ignore this email.",
-            ].join("\n"),
-        html: 
-            `
-                <p>You requested a password reset.</p>
+    try {
+        const { error } = await resend.emails.send({
+            from: fromEmail,
+            to: email,
+            subject: "Reset your Moriah Project password",
+            text:
+                [
+                    "You requested a password reset.",
+                    "",
+                    "Reset your password here:",
+                    "",
+                    resetUrl,
+                    "",
+                    "If you did not request this, you can safely ignore this email.",
+                ].join("\n"),
+            html:
+                `
+                    <p>You requested a password reset.</p>
 
-                <p>
-                    <a href="${resetUrl}">
-                        Reset your password
-                    </a>
-                </p>
+                    <p>
+                        <a href="${resetUrl}">
+                            Reset your password
+                        </a>
+                    </p>
 
-                <p>If you did not request this, you can safely ignore this email.</p>
-            `
-    });
-
-    if (error) {
-        console.error("Resend password reset error: ", {
-            name: error.name,
-            message: error.message,
+                    <p>If you did not request this, you can safely ignore this email.</p>
+                `
         });
-
-        throw new Error("Email provider rejected password reset email");
+        if (!error) return;
+    } catch {
+        // Provider failures can contain recipient or message details.
     }
+    throw new Error("Email provider rejected password reset email");
+}
+
+export async function sendSignupCodeEmail(email: string, code: string): Promise<void> {
+    const key = process.env.RESEND_API_KEY;
+    const from = process.env.RESEND_FROM_EMAIL;
+    if (!key || !from) throw new Error("Signup mail is not configured");
+
+    try {
+        const { error } = await new Resend(key).emails.send({
+            from,
+            to: email,
+            subject: "Verify your Moriah Project email",
+            text: `Your verification code is ${code}. It expires in 30 minutes. If you did not request this, ignore this email.`,
+        });
+        if (!error) return;
+    } catch {
+        // Do not expose provider metadata or challenge contents to application logs.
+    }
+    throw new Error("Email provider rejected signup verification");
 }

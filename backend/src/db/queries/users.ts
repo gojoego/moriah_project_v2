@@ -56,16 +56,34 @@ export async function getUserByEmail(email: string){
     return result.rows[0];
 }
 
+export async function storeSignupChallenge(email: string, tokenHash: string): Promise<boolean> {
+    const result = await pool.query(
+        `INSERT INTO public.signup_email_challenges (email, token_hash, expires_at)
+         VALUES ($1, $2, now() + interval '30 minutes')
+         ON CONFLICT (email) DO UPDATE
+         SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at
+         WHERE signup_email_challenges.expires_at <= now() + interval '29 minutes'`,
+        [email, tokenHash],
+    );
+    return result.rowCount === 1;
+}
+
 export async function createUser({
     email, 
     password, 
     displayName,
     termsAcceptedAt, 
     termsVersion,
-    ageAttestedAt
+    ageAttestedAt,
+    signupTokenHash
 }: CreateUserInput){
     const result = await pool.query(
         `
+        WITH verified AS (
+            DELETE FROM public.signup_email_challenges
+            WHERE email = $1 AND token_hash = $7 AND expires_at > now()
+            RETURNING email
+        )
         INSERT INTO users (
             email, 
             password, 
@@ -74,7 +92,7 @@ export async function createUser({
             terms_version, 
             age_attested_at
         )
-        VALUES ($1, $2, $3, $4, $5, $6)
+        SELECT email, $2, $3, $4, $5, $6 FROM verified
         RETURNING id, email, display_name, role, session_version
         `,
         [
@@ -83,7 +101,8 @@ export async function createUser({
             displayName,
             termsAcceptedAt, 
             termsVersion,
-            ageAttestedAt
+            ageAttestedAt,
+            signupTokenHash
         ]
     ) 
 
@@ -112,6 +131,17 @@ export async function setPasswordResetToken(
         );
 
         return result.rows[0] ?? null;
+}
+
+export async function hasValidPasswordResetToken(token: string): Promise<boolean> {
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    const result = await pool.query(
+        `SELECT 1 FROM users
+         WHERE password_reset_token_hash = $1 AND password_reset_expires_at > NOW()
+         LIMIT 1`,
+        [tokenHash],
+    );
+    return result.rows.length > 0;
 }
 
 export async function resetUserPassword(
@@ -156,4 +186,21 @@ export async function updateUserDisplayName(
     );
     
     return result.rows[0];
+}
+
+
+export async function getAccountDeletionPassword(id: string, sessionVersion: string): Promise<string | undefined> {
+    const result = await pool.query<{ password: string }>(
+        "SELECT password FROM users WHERE id = $1 AND session_version = $2",
+        [id, sessionVersion],
+    );
+    return result.rows[0]?.password;
+}
+
+export async function deleteApplicationAccount(id: string, sessionVersion: string, preservePublished: boolean) {
+    const result = await pool.query<{ deleted: boolean }>(
+        "SELECT public.delete_application_account($1, $2, $3) AS deleted",
+        [id, sessionVersion, preservePublished],
+    );
+    return result.rows[0]?.deleted === true;
 }

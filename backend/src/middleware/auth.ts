@@ -4,6 +4,7 @@ import { verifyToken } from "../utils/jwt";
 import { AuthRequest } from "../types/auth";
 
 export async function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+    res.set("Cache-Control", "no-store");
     const authHeader = req.headers.authorization;
     if (!authHeader?.startsWith("Bearer ")) {
         return res.status(401).json({ error: "Missing or invalid auth header" });

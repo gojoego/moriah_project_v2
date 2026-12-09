@@ -1,21 +1,44 @@
 import { API_BASE_URL, handleResponse } from "./client";
-import { getAuthHeaders } from "@/lib/auth";
-import { CreatePostInput, CreatePostResponse, Post } from "@/types/post";
+import { getAuthHeaders, getToken } from "@/lib/auth";
+import {
+    CreatePostInput,
+    CreatePostResponse,
+    Post,
+    PublicPost,
+    PublicPostListItem,
+} from "@/types/post";
 
-export async function fetchPosts(limit?: number) {
-    const baseUrl = `${API_BASE_URL}/api/posts`
+export const publicPostPageSize = 20;
+export type PostCursor = {
+    id: string;
+    created_at: string;
+};
 
-    const url = limit ? `${baseUrl}?limit=${limit}` : baseUrl;
+export async function fetchPosts(
+    limit = publicPostPageSize,
+    before?: PostCursor
+) {
+    const url = new URL(`${API_BASE_URL}/api/posts`);
+
+    url.searchParams.set("limit", String(limit));
+
+    if (before) {
+        url.searchParams.set("before", before.id);
+        url.searchParams.set(
+            "beforeCreatedAt",
+            before.created_at
+        );
+    }
 
     const res = await fetch(url, { cache: "no-store" });
 
-    return handleResponse<Post[]>(res);
+    return handleResponse<PublicPostListItem[]>(res);
 }
 
-export async function fetchPostById(id:string): Promise<Post> {
+export async function fetchPostById(id:string): Promise<PublicPost> {
     const res = await fetch(`${API_BASE_URL}/api/posts/${id}`, { cache: "no-store" });
 
-    return handleResponse<Post>(res);
+    return handleResponse<PublicPost>(res);
 }
 
 export async function fetchMyPostById(id: string): Promise<Post> {
@@ -35,6 +58,21 @@ export async function fetchMyPosts(): Promise<Post[]> {
     return handleResponse<Post[]>(res);
 }
 
+export async function fetchOwnedPostIds(ids: string[], token: string | null): Promise<ReadonlySet<string>> {
+    if (!token || ids.length === 0 || getToken() !== token) return new Set();
+    const response = await fetch(`${API_BASE_URL}/api/posts/me/ownership`, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ ids }),
+    });
+    const ownedIds = await handleResponse<string[]>(response);
+    return new Set(getToken() === token ? ownedIds : []);
+}
+
 export async function createPost(
     data: CreatePostInput
 ): Promise<CreatePostResponse> {
@@ -48,11 +86,11 @@ export async function createPost(
 }
 
 export async function updatePostById(
-    id: string, 
+    id: string,
     data: Partial<CreatePostInput>
 ): Promise<Post> {
     const response = await fetch(`${API_BASE_URL}/api/posts/${id}`, {
-        method: "PUT", 
+        method: "PUT",
         headers: getAuthHeaders(),
         body: JSON.stringify(data),
     });
@@ -63,7 +101,7 @@ export async function updatePostById(
 export async function deletePostById(id: string): Promise<void> {
     const response = await fetch(`${API_BASE_URL}/api/posts/${id}`, {
         method: "DELETE",
-        headers: getAuthHeaders(),        
+        headers: getAuthHeaders(),
     });
 
     return handleResponse<void>(response);

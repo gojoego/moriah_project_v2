@@ -14,6 +14,8 @@ import {
     updatePostService
 } from "../services/postsService";
 
+import { getOwnedPublishedPostIds } from "../db/queries/posts";
+import { z } from "zod";
 import { paginationSchema } from "../schemas/pagination";
 
 import { 
@@ -40,19 +42,29 @@ export async function getAllPostsController(
         });
     }
 
-    const { 
-        limit, 
-        offset } = parsed.data;
-
     try {
-        const posts = await getAllPostsService({ 
-            limit, 
-            offset 
-        });
-        
+        const posts = await getAllPostsService(parsed.data);
         return res.status(200).json(posts);
     } catch (error) {
         next(error)
+    }
+}
+
+const ownershipLookupSchema = z.object({
+    ids: z.array(postIdParamsSchema.shape.id).min(1).max(50),
+});
+
+export async function getOwnedPostIdsController(req: AuthRequest, res: Response, next: NextFunction) {
+    res.set("Cache-Control", "no-store");
+    if (!req.user) return res.status(401).json({ error: "Unauthorized" });
+
+    const input = ownershipLookupSchema.safeParse(req.body);
+    if (!input.success) return res.status(400).json({ error: "Invalid post IDs" });
+
+    try {
+        return res.json(await getOwnedPublishedPostIds(req.user.id, input.data.ids));
+    } catch (error) {
+        next(error);
     }
 }
 

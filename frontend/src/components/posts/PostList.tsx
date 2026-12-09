@@ -1,9 +1,10 @@
-import type { Post } from "@/types/post";
+import type { Post, PublicPost } from "@/types/post";
 import { PostCard } from "./PostCard";
 import Link from "next/link";
 import { PostOwnerActions } from "./PostOwnerActions";
 interface PostListProps {
-  	posts: Post[];
+	posts: (Post | PublicPost)[];
+	ownedPostIds?: ReadonlySet<string>;
 	showOwnerActions?: boolean;
 	onDeletePost?:(postId: string) => void;
 	currentUserId?: string;
@@ -14,7 +15,8 @@ export function PostList({
 	posts, 
 	showOwnerActions = false, 
 	onDeletePost, 
-	currentUserId
+	currentUserId,
+	ownedPostIds,
 }: PostListProps) {
 	if (posts.length === 0) {
     	return (
@@ -52,7 +54,9 @@ export function PostList({
 				<div key={post.id} className="space-y-3">
 					<PostCard 
 						post={post} 
-						currentUserId={currentUserId}
+						isOwner={ownedPostIds?.has(post.id) ?? (
+							"author_id" in post && Boolean(currentUserId) && post.author_id === currentUserId
+						)}
 					/>
 
 					{showOwnerActions && (

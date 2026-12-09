@@ -11,6 +11,7 @@ jest.mock("../../db", () => ({ pool: { query: jest.fn() } }));
 jest.mock("../../db/queries/users", () => ({ getSessionAccount: jest.fn() }));
 
 describe("Post visibility and ownership", () => {
+    const adminSessionVersion = randomUUID();
     const owner = randomUUID();
     const other = randomUUID();
     const published = randomUUID();
@@ -29,7 +30,7 @@ describe("Post visibility and ownership", () => {
     }) : undefined;
 
     function authorization(id: string, role: "user" | "admin" = "user") {
-        const sessionVersion = randomUUID();
+        const sessionVersion = role === "admin" ? adminSessionVersion : randomUUID();
         jest.mocked(getSessionAccount).mockResolvedValue({ id, role, session_version: sessionVersion });
         return `Bearer ${signToken({ id, sessionVersion })}`;
     }
@@ -38,14 +39,19 @@ describe("Post visibility and ownership", () => {
         if (!db) return;
         await db.connect();
         await db.query(`
-            CREATE TEMP TABLE users (id uuid PRIMARY KEY, display_name text);
+            CREATE TEMP TABLE users (
+                id uuid PRIMARY KEY, display_name text, role text, session_version uuid
+            );
             CREATE TEMP TABLE posts (
                 id uuid PRIMARY KEY, author_id uuid REFERENCES users(id),
                 deceased_name text, background text, content text, status text,
                 created_at timestamptz DEFAULT now()
             );
         `);
-        await db.query("INSERT INTO users VALUES ($1, 'Synthetic author')", [owner]);
+        await db.query(
+            "INSERT INTO users VALUES ($1, 'Synthetic author', 'user', $2), ($3, 'Synthetic administrator', 'admin', $4)",
+            [owner, randomUUID(), other, adminSessionVersion],
+        );
     });
 
     afterAll(async () => { await db?.end(); });
@@ -73,13 +79,187 @@ describe("Post visibility and ownership", () => {
         if (!db) query.mockResolvedValueOnce({ rows });
     }
 
-    it.each([[published, owner], [anonymous, null]])("returns a published post with a nullable author", async (id, actor) => {
+    it.each([[published, owner], [anonymous, null]])("returns a published post without the internal author ID", async (id, actor) => {
         mockRows({ id, author_id: actor, status: "published" });
         const response = await request(app).get(`/api/posts/${id}`);
         expect(response.status).toBe(200);
-        expect(response.body).toMatchObject({ id, author_id: actor, status: "published" });
+        expect(response.body).toMatchObject({ id, status: "published" });
+        expect(response.body).not.toHaveProperty("author_id");
         expect(response.headers["cache-control"]).toBe("no-store");
         expect(query).toHaveBeenCalledWith(expect.stringContaining("AND p.status = 'published'"), [id]);
+    });
+
+    it("returns only requested, published post IDs owned by the current session", async () => {
+        const path = "/api/posts/me/ownership";
+        await request(app).post(path).send({ ids: [published] }).expect(401);
+        const auth = authorization(owner);
+        await request(app).post(path).set("Authorization", auth)
+            .send({ ids: Array(51).fill(published) }).expect(400);
+        await request(app).post(path).set("Authorization", auth)
+            .send({ ids: ["invalid"] }).expect(400);
+        expect(query).not.toHaveBeenCalled();
+
+        const ids = [published, draft, hidden, anonymous, missing];
+        mockRows({ id: published });
+        const found = await request(app).post(path).set("Authorization", auth).send({ ids }).expect(200);
+        expect(found.body).toEqual([published]);
+        expect(found.headers["cache-control"]).toBe("no-store");
+        expect(query).toHaveBeenCalledWith(expect.stringContaining("id = ANY"), [owner, ids]);
+
+        mockRows();
+        const otherAccount = await request(app).post(path)
+            .set("Authorization", authorization(other)).send({ ids }).expect(200);
+        expect(otherAccount.body).toEqual([]);
+    });
+
+    it("limits the default public page and rejects excessive pagination", async () => {
+        mockRows({
+            id: published,
+            author_id: owner,
+            status: "published",
+            cursor_created_at: "2026-12-08T12:00:00.123456Z"
+        });
+
+        const first = await request(app).get("/api/posts");
+
+        expect(first.status).toBe(200);
+        expect(first.body[0]).not.toHaveProperty("author_id");
+        expect(first.body[0].cursor_created_at).toEqual(
+            expect.any(String)
+        );
+
+        expect(query).toHaveBeenLastCalledWith(
+            expect.stringContaining("LIMIT"),
+            [null, null, 20, 0]
+        );
+
+        await request(app).get("/api/posts?limit=51").expect(400);
+        await request(app).get("/api/posts?offset=1001").expect(400);
+    });
+
+    it("rejects incomplete or invalid pagination cursors", async () => {
+        const timestamp = "2026-12-08T12:00:00.123456Z";
+
+        await request(app)
+            .get("/api/posts")
+            .query({ before: published })
+            .expect(400);
+
+        await request(app)
+            .get("/api/posts")
+            .query({ beforeCreatedAt: timestamp })
+            .expect(400);
+
+        await request(app)
+            .get("/api/posts")
+            .query({
+                before: published,
+                beforeCreatedAt: "invalid"
+            })
+            .expect(400);
+
+        await request(app)
+            .get("/api/posts")
+            .query({
+                before: published,
+                beforeCreatedAt: timestamp,
+                offset: 1
+            })
+            .expect(400);
+
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    const databaseTest = db ? it : it.skip;
+
+    databaseTest.each(["deleted", "hidden"] as const)(
+        "continues pagination after the cursor post is %s",
+        async (change) => {
+            if (!db) throw new Error("Test database required");
+
+            await db.query(
+                "UPDATE posts SET created_at = $1 WHERE id = $2",
+                ["2026-12-08T12:00:00.123456Z", published]
+            );
+
+            await db.query(
+                "UPDATE posts SET created_at = $1 WHERE id = $2",
+                ["2026-12-08T12:00:00.123455Z", anonymous]
+            );
+
+            const first = await request(app)
+                .get("/api/posts")
+                .query({ limit: 1 })
+                .expect(200);
+
+            const cursor = first.body[0];
+
+            expect(cursor.id).toBe(published);
+            expect(cursor.cursor_created_at).toBe(
+                "2026-12-08T12:00:00.123456Z"
+            );
+
+            if (change === "deleted") {
+                await db.query(
+                    "DELETE FROM posts WHERE id = $1",
+                    [published]
+                );
+            } else {
+                await db.query(
+                    "UPDATE posts SET status = 'hidden' WHERE id = $1",
+                    [published]
+                );
+            }
+
+            const next = await request(app)
+                .get("/api/posts")
+                .query({
+                    limit: 1,
+                    before: cursor.id,
+                    beforeCreatedAt: cursor.cursor_created_at
+                })
+                .expect(200);
+
+            expect(next.body).toHaveLength(1);
+            expect(next.body[0].id).toBe(anonymous);
+        }
+    );
+
+    databaseTest("continues pagination when posts share a timestamp", async () => {
+        if (!db) throw new Error("Test database required");
+
+        const timestamp = "2026-12-08T12:00:00.123456Z";
+
+        await db.query(
+            "UPDATE posts SET created_at = $1 WHERE id IN ($2, $3)",
+            [timestamp, published, anonymous]
+        );
+
+        const expectedIds = [published, anonymous].sort().reverse();
+
+        const first = await request(app)
+            .get("/api/posts")
+            .query({ limit: 1 })
+            .expect(200);
+
+        expect(first.body).toHaveLength(1);
+
+        const cursor = first.body[0];
+
+        expect(cursor.id).toBe(expectedIds[0]);
+        expect(cursor.cursor_created_at).toBe(timestamp);
+
+        const next = await request(app)
+            .get("/api/posts")
+            .query({
+                limit: 1,
+                before: cursor.id,
+                beforeCreatedAt: cursor.cursor_created_at
+            })
+            .expect(200);
+
+        expect(next.body).toHaveLength(1);
+        expect(next.body[0].id).toBe(expectedIds[1]);
     });
 
     it.each([draft, hidden, missing])("returns the same public 404 without content or metadata", async (id) => {
@@ -159,8 +339,24 @@ describe("Post visibility and ownership", () => {
         const list = await request(app).get("/api/admin/posts").set("Authorization", auth);
         expect(list.status).toBe(200);
         expect(list.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: hidden, status: "hidden" })]));
+        if (db) {
+            await db.query(`
+                CREATE TABLE public.admin_audit_events (
+                    occurred_at timestamptz NOT NULL DEFAULT now(),
+                    actor_id uuid NOT NULL,
+                    target_id uuid NOT NULL,
+                    action text NOT NULL CHECK (action IN ('post_deleted', 'role_promoted', 'role_demoted'))
+                )
+            `);
+        }
         mockRows({ id: hidden });
         expect((await request(app).delete(adminPath).set("Authorization", auth)).status).toBe(200);
-        if (db) expect((await db.query("SELECT id FROM posts WHERE id = $1", [hidden])).rows).toEqual([]);
+        if (db) {
+            expect((await db.query("SELECT id FROM posts WHERE id = $1", [hidden])).rows).toEqual([]);
+            expect((await db.query(
+                "SELECT actor_id, target_id, action FROM public.admin_audit_events WHERE target_id = $1",
+                [hidden],
+            )).rows).toEqual([{ actor_id: other, target_id: hidden, action: "post_deleted" }]);
+        }
     });
 });

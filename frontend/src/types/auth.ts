@@ -11,6 +11,7 @@ export interface SignupInput {
     email: string;
     password: string;
     displayName: string;
+    verificationCode: string;
     acceptedTerms: boolean;
     ageConfirmed: boolean;
 }
@@ -27,6 +28,7 @@ export interface CurrentUser {
 }
 export interface AuthContextValue {
     user: CurrentUser | null;
+    sessionToken: string | null;
     isLoading: boolean;
     isAuthenticated: boolean;
     refreshUser: () => Promise<void>;

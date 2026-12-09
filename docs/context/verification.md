@@ -1,6 +1,6 @@
 # Verification
 
-Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*
+Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*, supabase/tests/admin_safeguards.sql, supabase/tests/account_sessions.sql, supabase/tests/account_deletion.sql
 
 ## Current view
 
@@ -62,7 +62,7 @@ Revisit this limitation when an upstream CYC release exposes a supported request
 
 ### Frontend Sentry privacy
 
-The browser, Next.js Node server, and edge Sentry 11 initializers share an error-only policy. Automatic sensitive collection is disabled. The transport reconstructs exception envelopes with a generic message, standard error type, release metadata when available, and recognized compiled chunk locations (including Next.js SDK-normalized server and edge paths) and their matching source-map debug IDs. It drops attachments and all other envelope types. Performance traces, distributed trace propagation, breadcrumbs, structured logs, and replay are intentionally disabled. Rich exception messages and full stack frames are unavailable. The backend Sentry policy is separate.
+The browser, Next.js Node server, and edge Sentry 11 initializers share an error-only policy. Automatic sensitive collection is disabled. The transport reconstructs exception envelopes with a generic message, standard error type, release metadata when available, and recognized compiled chunk locations (including Next.js SDK-normalized server and edge paths) and their matching source-map debug IDs. It drops attachments and all other envelope types. Performance traces, distributed trace propagation, breadcrumbs, structured logs, and replay are intentionally disabled. Rich exception messages and full stack frames are unavailable. The backend has a separate [error-only policy](backend-telemetry.md) verified through its Jest synthetic transport recorder.
 
 From the repository root on Node 24, run `npm run test:sentry-privacy` after installing locked frontend dependencies. The root `npm test` runs it after backend Jest, so the existing CYC `backend-test` command also runs it. The Node test uses an ephemeral loopback receiver. Edge and browser SDK entrypoints use synthetic fetch receivers under Node. Each fixture runs in a separate child with a minimal environment, and an assertion failure yields a nonzero exit.
 
@@ -74,12 +74,32 @@ The MA-001 post access regression runs with root npm test. See [Post access](pos
 For database permission and verified TLS regressions, see the disposable PostgreSQL procedure in [Database access](database-access.md#local-verification). Root npm test also checks readiness routing, pool timeouts, and production and fixture DSN validation without external services. Run the focused suites with `npm --prefix backend test -- --runInBand health.test.ts connection.test.ts`. Both suites existed at the implementation run start and are used as the baseline proof selectors.
 
 
-Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, delayed subprocess input, Fly failure handling, workflow order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
+Deployment checks run as part of root npm test. Use `npm run test:deployment` for the synthetic inventory, delayed subprocess input, Fly failure handling, full Fly setup action commit SHA, workflow order and smoke retry tests. See [Deployment](deployment.md) for the trusted main workflow and manual configuration boundaries.
 
 
-Use the [production verification checklist](deployment.md#production-verification) for an authorized release. The public workflow smoke cannot verify authenticated logout or revoked-token rejection.
+Use the [production verification checklist](deployment.md#production-verification) for an authorized release. The public workflow smoke cannot verify authenticated logout or revoked-token rejection. For a restricted-role cutover, run both database regressions after applying migrations in order and follow the [cutover runbook](database-access.md#hosted-rollout-rotation-and-rollback).
 
 Account session and JWT route tests run inside root npm test. Apply migrations and run `supabase/tests/account_sessions.sql` against disposable PostgreSQL to verify the security-change trigger and logout comparison using the runtime role.
+
+The Playwright signup scenario uses a loopback synthetic Resend endpoint, including in the browser matrix. It starts a fresh backend and checks delivery of a synthetic code before signup. Use an isolated checkout and disposable database. Run `supabase/tests/signup_verification.sql` after all migrations for restricted-role challenge expiry, mailbox binding, consumption and client-role access checks.
+
+Run the post visibility, resource repository and authentication runtime suites on Node 24 for public field filtering, pagination caps, resource request budgets and auth account limits. The optional disposable post database mode exercises SQL and visibility without accessing hosted data.
+
+The reset browser case checks no-referrer, no-store, and removal of a synthetic fragment credential from the active URL. Hosted response headers and email-link rewriting remain operator checks.
+
+The current browser session transport is documented in [Authentication](authentication.md#browser-session-transport). Session tests verify database-backed authorization and replay rejection. A future cookie cutover also needs credentialed-origin, CSRF, and browser lifecycle tests.
+
+Run the administrative authorization suite and `supabase/tests/admin_safeguards.sql` against a disposable database. The session SQL fixture seeds a second administrative account before testing demotion.
+
+Use the profile Jest suite, account deletion browser case, and `supabase/tests/account_deletion.sql` on a disposable database to verify ownership, the explicit preservation choice and revoked access.
+
+Final beta verification combines the four configured CYC checks, disposable PostgreSQL regression files and the full browser matrix. Status and hosted limits are tracked in [Beta security readiness](beta-security-readiness.md).
+
+Set `MA001_TEST_DB_PORT` only for the synthetic loopback PostgreSQL instance when running the post access and password-reset Jest suites. The post fixture rolls back its audit table and the reset suite uses a uniquely named schema that it removes on completion.
+
+The account deletion browser case also checks that changing the stored token while the old profile is displayed requires reload and sends no deletion request.
+
+The signup case holds local Next.js scripts until server-rendered email and display name inputs are verified disabled. It then releases scripts and completes the existing mailbox signup flow.
 
 ## Lessons
 

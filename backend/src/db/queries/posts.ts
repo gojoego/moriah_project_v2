@@ -1,39 +1,42 @@
 import { pool } from "..";
 import { Post } from "../../types/post";
 
-export async function getAllPosts(options?: {
-    limit?: number;
-    offset?: number;
-}) {
-    let query = `
-        SELECT
-            p.id,
-            p.author_id,
-            p.deceased_name,
-            p.background,
-            p.content,
-            p.status,
-            p.created_at,
-            u.display_name AS author_name
-        FROM posts p 
-        LEFT JOIN users u ON p.author_id = u.id 
-        WHERE p.status = 'published'
-        ORDER BY p.created_at DESC
-    `; 
+import { Pagination } from "../../schemas/pagination";
 
-    const values: (number | string)[] = [];
+type PublicPostRow = Post & { author_name: string | null };
+type PublicPostListRow = PublicPostRow & {
+    cursor_created_at: string;
+};
 
-    if (options?.limit !== undefined) {
-        values.push(options.limit);
-        query += ` LIMIT $${values.length}`;
-    }
+export async function getAllPosts({
+    limit,
+    offset,
+    before,
+    beforeCreatedAt
+}: Pagination) {
+    const result = await pool.query<PublicPostListRow>(`
+        SELECT p.id, p.deceased_name, p.background,
+               left(p.content, 4096) AS content, p.status,
+               p.created_at, u.display_name AS author_name,
+               to_char(
+                   p.created_at AT TIME ZONE 'UTC',
+                   'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+               ) AS cursor_created_at
+        FROM posts p
+        LEFT JOIN users u ON p.author_id = u.id
+        WHERE p.status = 'published' AND (
+            $1::timestamptz IS NULL OR
+            (p.created_at, p.id) < ($1::timestamptz, $2::uuid)
+        )
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT $3 OFFSET $4
+    `, [
+        beforeCreatedAt ?? null,
+        before ?? null,
+        limit,
+        offset
+    ]);
 
-    if (options?.offset !== undefined) {
-        values.push(options.offset);
-        query += ` OFFSET $${values.length}`;
-    }
-
-    const result = await pool.query(query, values); 
     return result.rows;
 }
 
@@ -68,8 +71,8 @@ const postDetail = `
     WHERE p.id = $1
 `;
 
-export async function getPublishedPostById(id: string): Promise<Post | undefined> {
-    const result = await pool.query<Post>(`${postDetail} AND p.status = 'published'`, [id]);
+export async function getPublishedPostById(id: string): Promise<PublicPostRow | undefined> {
+    const result = await pool.query<PublicPostRow>(`${postDetail} AND p.status = 'published'`, [id]);
     return result.rows[0];
 }
 
@@ -160,4 +163,12 @@ export async function deletePost(id: string, actorId: string) {
     )
 
     return result.rows[0] ?? null;
+}
+export async function getOwnedPublishedPostIds(actorId: string, ids: string[]): Promise<string[]> {
+    const result = await pool.query<{ id: string }>(
+        `SELECT id FROM posts
+         WHERE author_id = $1 AND id = ANY($2::uuid[]) AND status = 'published'`,
+        [actorId, ids],
+    );
+    return result.rows.map(row => row.id);
 }

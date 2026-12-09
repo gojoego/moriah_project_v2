@@ -79,26 +79,33 @@ app.use("/api/chat", chat);
 app.use((_req, res) => {
     res.status(404).json({
         error: "Not found",
-        path: _req.originalUrl,
     });
 });
 
-Sentry.setupExpressErrorHandler(app);
-
 app.use(
     (
-        error: Error,
+        error: Error & { type?: string },
         _req: express.Request,
         res: express.Response, 
-        _next: express.NextFunction
+        next: express.NextFunction
     ) => {
+        if (res.headersSent) return next(new Error("Backend request failed"));
+
+        if (error.type === "entity.parse.failed") {
+            return res.status(400).json({ error: "Malformed JSON" });
+        }
+        if (error.type === "entity.too.large") {
+            return res.status(413).json({ error: "Request body too large" });
+        }
+
         if (error.message === "CORS not allowed") {
             return res.status(403).json({
                 error: "Forbidden: CORS policy does not allow this origin",
             });
         }
 
-        console.error("Unhandled application request error");
+        console.error("Unhandled application request error", res.locals.requestId);
+        Sentry.captureException(new Error("Backend request failed"));
 
         return res.status(500).json({
             error: "Internal server error",
