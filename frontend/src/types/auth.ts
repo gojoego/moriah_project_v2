@@ -28,6 +28,7 @@ export interface CurrentUser {
 }
 export interface AuthContextValue {
     user: CurrentUser | null;
+    sessionToken: string | null;
     isLoading: boolean;
     isAuthenticated: boolean;
     refreshUser: () => Promise<void>;

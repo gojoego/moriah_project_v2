@@ -5,21 +5,27 @@ import { ROUTES } from "@/constants/routes";
 import { getToken, removeToken } from "@/lib/auth";
 import { deleteOwnAccount } from "@/lib/api/users";
 
-export function DeleteAccountForm() {
+export function DeleteAccountForm({ token }: { token: string }) {
     const [preference, setPreference] = useState<"delete" | "preserve">();
     const [password, setPassword] = useState("");
     const [pending, setPending] = useState(false);
     const [error, setError] = useState("");
+    const [reloadRequired, setReloadRequired] = useState(false);
 
     async function submit(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const token = getToken();
-        if (!preference || pending || !token) return;
+        if (!preference || pending || reloadRequired) return;
+        if (getToken() !== token) {
+            setError("Your session changed. Reload the profile before deleting an account.");
+            setPassword("");
+            setReloadRequired(true);
+            return;
+        }
 
         setPending(true);
         setError("");
         try {
-            await deleteOwnAccount(password, preference);
+            await deleteOwnAccount(token, password, preference);
             if (getToken() !== token) return;
             removeToken();
             window.location.replace(ROUTES.LOGIN);
@@ -57,7 +63,7 @@ export function DeleteAccountForm() {
                 </label>
                 {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
                 <button className="rounded border border-destructive px-4 py-2 text-destructive disabled:opacity-50"
-                    type="submit" disabled={pending || !preference || !password}>
+                    type="submit" disabled={pending || reloadRequired || !preference || !password}>
                     {pending ? "Deleting account…" : "Permanently delete account"}
                 </button>
             </form>

@@ -95,6 +95,8 @@ Use the profile Jest suite, account deletion browser case, and `supabase/tests/a
 
 Final beta verification combines the four configured CYC checks, disposable PostgreSQL regression files and the full browser matrix. Status and hosted limits are tracked in [Beta security readiness](beta-security-readiness.md).
 
+The account deletion browser case also checks that changing the stored token while the old profile is displayed requires reload and sends no deletion request.
+
 The signup case holds local Next.js scripts until server-rendered email and display name inputs are verified disabled. It then releases scripts and completes the existing mailbox signup flow.
 
 ## Lessons

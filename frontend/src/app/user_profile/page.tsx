@@ -29,6 +29,7 @@ export default function ProfilePage() {
 
     const {
         user,
+        sessionToken,
         isLoading,
         isAuthenticated,
         refreshUser,
@@ -210,7 +211,7 @@ export default function ProfilePage() {
                         />
                     )}
                 </section>
-                <DeleteAccountForm />
+                {sessionToken && <DeleteAccountForm key={sessionToken} token={sessionToken} />}
             </div>
         </div>
     );

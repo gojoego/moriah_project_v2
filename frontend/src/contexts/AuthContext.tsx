@@ -31,8 +31,8 @@ type AuthProviderProps = {
 export function AuthProvider({
     children,
 }: AuthProviderProps) {
-    const [user, setUser] =
-        useState<CurrentUser | null>(null);
+    const [session, setSession] =
+        useState<{ user: CurrentUser; token: string } | null>(null);
 
     const [isLoading, setIsLoading] =
         useState(true);
@@ -43,9 +43,13 @@ export function AuthProvider({
         const requestVersion =
             ++refreshVersionRef.current;
 
+        const token = getToken();
         try {
-            const currentUser =
-                await getCurrentUser();
+            if (!token) {
+                setSession(null);
+                return;
+            }
+            const currentUser = await getCurrentUser(token);
 
             if (
                 requestVersion !==
@@ -54,7 +58,7 @@ export function AuthProvider({
                 return;
             }
 
-            setUser(currentUser);
+            if (getToken() === token) setSession({ user: currentUser, token });
         } catch (error) {
             if (
                 requestVersion !==
@@ -68,7 +72,7 @@ export function AuthProvider({
                 (error.status === 401 ||
                     error.status === 403)
             ) {
-                setUser(null);
+                if (getToken() === token) setSession(null);
                 return;
             }
 
@@ -91,7 +95,7 @@ export function AuthProvider({
         refreshVersionRef.current += 1;
 
         removeToken();
-        setUser(null);
+        setSession(null);
         setIsLoading(false);
     }, []);
 
@@ -104,9 +108,10 @@ export function AuthProvider({
     return (
         <AuthContext.Provider
             value={{
-                user,
+                user: session?.user ?? null,
+                sessionToken: session?.token ?? null,
                 isLoading,
-                isAuthenticated: user !== null,
+                isAuthenticated: session !== null,
                 refreshUser,
                 logout,
             }}
