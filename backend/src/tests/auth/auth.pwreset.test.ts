@@ -1,5 +1,8 @@
 import request from "supertest";
 import bcrypt from "bcrypt";
+import { randomBytes } from "node:crypto";
+import { Pool } from "pg";
+import { pool } from "../../db";
 
 import app from "../../app";
 
@@ -11,6 +14,8 @@ import {
 } from "../../db/queries/users";
 
 import { sendPasswordResetEmail } from "../../services/email";
+
+jest.mock("../../db", () => ({ pool: { query: jest.fn() } }));
 
 jest.mock("../../db/queries/users", () => ({
     getUserByEmail: jest.fn(),
@@ -254,6 +259,69 @@ describe("Password reset routes", () => {
 
             expect(mockResetUserPassword).toHaveBeenCalledTimes(1);
         });
+
+        const databaseTest = process.env.MA001_TEST_DB_PORT ? it : it.skip;
+
+        databaseTest("redeems a token only once after both requests pass the database precheck", async () => {
+            const schema = `reset_${randomBytes(8).toString("hex")}`;
+            const database = new Pool({
+                host: "127.0.0.1", port: Number(process.env.MA001_TEST_DB_PORT), database: "postgres",
+                user: "postgres", password: "local-synthetic-only", ssl: false,
+                options: `-c search_path=${schema} -c statement_timeout=3000`,
+            });
+            const queries = jest.requireActual<typeof import("../../db/queries/users")>("../../db/queries/users");
+            const query = jest.mocked(pool.query as (sql: string, values?: unknown[]) => Promise<unknown>);
+            const token = randomBytes(32).toString("hex");
+            const passwords = ["firstPassword123", "secondPassword123"];
+            let release!: () => void;
+            const bothChecked = new Promise<void>(resolve => { release = resolve; });
+            const checks: boolean[] = [];
+            try {
+                await database.query(`CREATE SCHEMA ${schema}`);
+                await database.query(`CREATE TABLE users (
+                    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+                    email text NOT NULL,
+                    password text NOT NULL,
+                    password_reset_token_hash text,
+                    password_reset_expires_at timestamptz
+                )`);
+                const user = await database.query<{ id: string }>(
+                    "INSERT INTO users (email, password) VALUES ('reset@example.invalid', 'synthetic') RETURNING id",
+                );
+                query.mockImplementation((sql, values) => database.query(sql, values));
+                await queries.setPasswordResetToken(user.rows[0].id, token, new Date(Date.now() + 60_000));
+                mockHasValidPasswordResetToken.mockImplementation(async candidate => {
+                    const valid = await queries.hasValidPasswordResetToken(candidate);
+                    checks.push(valid);
+                    if (checks.length === 2) release();
+                    await bothChecked;
+                    return valid;
+                });
+                mockResetUserPassword.mockImplementation(queries.resetUserPassword);
+
+                const responses = await Promise.all(passwords.map(password =>
+                    request(app).post("/api/auth/reset-password")
+                        .send({ token, password }).timeout({ deadline: 3500 }),
+                ));
+                expect(checks).toEqual([true, true]);
+                expect(mockResetUserPassword).toHaveBeenCalledTimes(2);
+                expect(responses.map(response => response.status).sort()).toEqual([200, 400]);
+                expect(responses.find(response => response.status === 400)?.body)
+                    .toEqual({ error: "Invalid or expired reset token" });
+                const stored = await database.query("SELECT password, password_reset_token_hash FROM users");
+                const winner = passwords[responses.findIndex(response => response.status === 200)];
+                await expect(bcrypt.compare(winner, stored.rows[0].password)).resolves.toBe(true);
+                expect(stored.rows[0].password_reset_token_hash).toBeNull();
+            } finally {
+                release();
+                query.mockReset();
+                try {
+                    await database.query(`DROP SCHEMA IF EXISTS ${schema} CASCADE`);
+                } finally {
+                    await database.end();
+                }
+            }
+        }, 10_000);
 
         it("hashes the new password before passing it to the database", async () => {
             mockResetUserPassword.mockResolvedValue({

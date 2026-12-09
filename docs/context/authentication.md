@@ -40,6 +40,8 @@ The profile retains the bearer used for its authenticated profile read and submi
 
 The post regression fixture uses a matching synthetic administrator session for the database-authorized mutation. Claims alone do not authorize that operation.
 
+The reset regression can use disposable PostgreSQL to hold both successful prechecks before either request attempts redemption. The conditional update clears the token and exactly one request succeeds.
+
 The server-rendered signup fieldset stays disabled until React attaches its controls. This prevents people using fast input or a slow connection from losing entries during hydration.
 
 ## Lessons
