@@ -59,6 +59,29 @@ describe("POST /api/auth/signup", () => {
         }
     });
 
+    it("returns the same accepted response when signup mail delivery fails", async () => {
+        const email = "delivery@example.invalid";
+        const env = jest.replaceProperty(process, "env", {
+            ...process.env,
+            BETA_ALLOWED_EMAILS: email,
+        });
+        const log = jest.spyOn(console, "error").mockImplementation(() => {});
+        try {
+            jest.mocked(storeSignupChallenge).mockResolvedValueOnce(true);
+            jest.mocked(sendSignupCodeEmail).mockRejectedValueOnce(new Error("private provider detail"));
+            const eligible = await request(app).post("/api/auth/signup/code").send({ email });
+            const ineligible = await request(app).post("/api/auth/signup/code")
+                .send({ email: "not-invited@example.invalid" });
+            expect(eligible.status).toBe(202);
+            expect(ineligible.status).toBe(202);
+            expect(eligible.body).toEqual(ineligible.body);
+            expect(log.mock.calls).toEqual([["Signup verification delivery failed"]]);
+        } finally {
+            log.mockRestore();
+            env.restore();
+        }
+    });
+
     it("returns 400 when fields are missing", async () => {
         const res = await request(app)
             .post("/api/auth/signup")

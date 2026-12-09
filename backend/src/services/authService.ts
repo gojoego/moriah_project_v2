@@ -29,11 +29,22 @@ function hashSignupCode(code: string) {
 }
 
 export async function requestSignupCode(email: string) {
-    if (!isBetaEmailAllowed(email) || await getUserByEmail(email)) return;
+    const responseFloor = delay(300);
+    try {
+        if (!isBetaEmailAllowed(email) || await getUserByEmail(email)) return;
 
-    const code = crypto.randomBytes(16).toString("hex");
-    if (await storeSignupChallenge(email, hashSignupCode(code))) {
-        await sendSignupCodeEmail(email, code);
+        const code = crypto.randomBytes(16).toString("hex");
+        if (await storeSignupChallenge(email, hashSignupCode(code))) {
+            try {
+                await sendSignupCodeEmail(email, code);
+            } catch {
+                console.error("Signup verification delivery failed");
+            }
+        }
+    } catch {
+        console.error("Signup verification request failed");
+    } finally {
+        await responseFloor;
     }
 }
 
