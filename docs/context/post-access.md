@@ -17,6 +17,6 @@ Public lists have a default page of 20 and accept up to 50 rows, an optional pub
 
 Owners can choose to delete every remembrance with their account or retain only published posts with the account link cleared. Unpublished content is always removed during account deletion.
 
-The optional post SQL fixture includes a distinct administrator and session version. It also checks that the real administrative deletion writes its audit row.
+The optional post SQL fixture includes a distinct administrator and session version. It creates the public audit relation in the administrative test transaction, verifies the real audit insert, and rolls back the fixture.
 
 ## Lessons

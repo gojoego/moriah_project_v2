@@ -316,6 +316,16 @@ describe("Post visibility and ownership", () => {
         const list = await request(app).get("/api/admin/posts").set("Authorization", auth);
         expect(list.status).toBe(200);
         expect(list.body).toEqual(expect.arrayContaining([expect.objectContaining({ id: hidden, status: "hidden" })]));
+        if (db) {
+            await db.query(`
+                CREATE TABLE public.admin_audit_events (
+                    occurred_at timestamptz NOT NULL DEFAULT now(),
+                    actor_id uuid NOT NULL,
+                    target_id uuid NOT NULL,
+                    action text NOT NULL CHECK (action IN ('post_deleted', 'role_promoted', 'role_demoted'))
+                )
+            `);
+        }
         mockRows({ id: hidden });
         expect((await request(app).delete(adminPath).set("Authorization", auth)).status).toBe(200);
         if (db) {
