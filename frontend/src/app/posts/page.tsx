@@ -2,13 +2,13 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { PostList } from "@/components/posts/PostList";
-import type { PublicPost } from "@/types/post";
+import type { PublicPostListItem } from "@/types/post";
 import { fetchOwnedPostIds, fetchPosts, publicPostPageSize } from "@/lib/api/posts";
 import { ErrorState } from "@/components/ui/ErrorState";
 import Link from "next/link";
 
 export default function PostsPage() {
-    const [posts, setPosts] = useState<PublicPost[]>([]);
+    const [posts, setPosts] = useState<PublicPostListItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [ownedPostIds, setOwnedPostIds] = useState<ReadonlySet<string>>(new Set());
@@ -42,16 +42,23 @@ export default function PostsPage() {
     }, []);
 
     useEffect(() => {
-        loadPosts();
+        void loadPosts();
     }, [loadPosts]);
 
     async function loadMore() {
-        const cursor = posts.at(-1)?.id;
-        if (!cursor || loadingMore) return;
+        const lastPost = posts.at(-1);
+
+        if (!lastPost || loadingMore) return;
+
         setLoadingMore(true);
         setPageError(false);
+
         try {
-            const next = await fetchPosts(publicPostPageSize, cursor);
+            const next = await fetchPosts(publicPostPageSize, {
+                id: lastPost.id,
+                created_at: lastPost.cursor_created_at
+            });
+
             setPosts(previous => [...previous, ...next]);
             setHasMore(next.length === publicPostPageSize);
         } catch {

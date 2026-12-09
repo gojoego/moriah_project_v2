@@ -4,21 +4,39 @@ import { Post } from "../../types/post";
 import { Pagination } from "../../schemas/pagination";
 
 type PublicPostRow = Post & { author_name: string | null };
+type PublicPostListRow = PublicPostRow & {
+    cursor_created_at: string;
+};
 
-export async function getAllPosts({ limit, offset, before }: Pagination) {
-    const result = await pool.query<PublicPostRow>(`
-        SELECT p.id, p.deceased_name, p.background, left(p.content, 4096) AS content, p.status,
-               p.created_at, u.display_name AS author_name
+export async function getAllPosts({
+    limit,
+    offset,
+    before,
+    beforeCreatedAt
+}: Pagination) {
+    const result = await pool.query<PublicPostListRow>(`
+        SELECT p.id, p.deceased_name, p.background,
+               left(p.content, 4096) AS content, p.status,
+               p.created_at, u.display_name AS author_name,
+               to_char(
+                   p.created_at AT TIME ZONE 'UTC',
+                   'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'
+               ) AS cursor_created_at
         FROM posts p
         LEFT JOIN users u ON p.author_id = u.id
         WHERE p.status = 'published' AND (
-            $1::uuid IS NULL OR (p.created_at, p.id) < (
-                SELECT created_at, id FROM posts WHERE id = $1 AND status = 'published'
-            )
+            $1::timestamptz IS NULL OR
+            (p.created_at, p.id) < ($1::timestamptz, $2::uuid)
         )
         ORDER BY p.created_at DESC, p.id DESC
-        LIMIT $2 OFFSET $3
-    `, [before ?? null, limit, offset]);
+        LIMIT $3 OFFSET $4
+    `, [
+        beforeCreatedAt ?? null,
+        before ?? null,
+        limit,
+        offset
+    ]);
+
     return result.rows;
 }
 

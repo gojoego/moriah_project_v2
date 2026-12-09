@@ -18,7 +18,10 @@ function publicPost({ id, deceased_name, background, content, status, created_at
 }
 
 export async function getAllPostsService(options: Pagination) {
-    return (await getAllPosts(options)).map(publicPost);
+    return (await getAllPosts(options)).map(post => ({
+        ...publicPost(post),
+        cursor_created_at: post.cursor_created_at
+    }));
 }
 
 export async function getMyPostsService(userId: string) {

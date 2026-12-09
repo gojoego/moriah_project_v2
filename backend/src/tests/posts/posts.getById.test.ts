@@ -90,13 +90,153 @@ describe("Post visibility and ownership", () => {
     });
 
     it("limits the default public page and rejects excessive pagination", async () => {
-        mockRows({ id: published, author_id: owner, status: "published" });
+        mockRows({
+            id: published,
+            author_id: owner,
+            status: "published",
+            cursor_created_at: "2026-12-08T12:00:00.123456Z"
+        });
+
         const first = await request(app).get("/api/posts");
+
         expect(first.status).toBe(200);
         expect(first.body[0]).not.toHaveProperty("author_id");
-        expect(query).toHaveBeenLastCalledWith(expect.stringContaining("LIMIT"), [null, 20, 0]);
+        expect(first.body[0].cursor_created_at).toEqual(
+            expect.any(String)
+        );
+
+        expect(query).toHaveBeenLastCalledWith(
+            expect.stringContaining("LIMIT"),
+            [null, null, 20, 0]
+        );
+
         await request(app).get("/api/posts?limit=51").expect(400);
         await request(app).get("/api/posts?offset=1001").expect(400);
+    });
+
+    it("rejects incomplete or invalid pagination cursors", async () => {
+        const timestamp = "2026-12-08T12:00:00.123456Z";
+
+        await request(app)
+            .get("/api/posts")
+            .query({ before: published })
+            .expect(400);
+
+        await request(app)
+            .get("/api/posts")
+            .query({ beforeCreatedAt: timestamp })
+            .expect(400);
+
+        await request(app)
+            .get("/api/posts")
+            .query({
+                before: published,
+                beforeCreatedAt: "invalid"
+            })
+            .expect(400);
+
+        await request(app)
+            .get("/api/posts")
+            .query({
+                before: published,
+                beforeCreatedAt: timestamp,
+                offset: 1
+            })
+            .expect(400);
+
+        expect(query).not.toHaveBeenCalled();
+    });
+
+    const databaseTest = db ? it : it.skip;
+
+    databaseTest.each(["deleted", "hidden"] as const)(
+        "continues pagination after the cursor post is %s",
+        async (change) => {
+            if (!db) throw new Error("Test database required");
+
+            await db.query(
+                "UPDATE posts SET created_at = $1 WHERE id = $2",
+                ["2026-12-08T12:00:00.123456Z", published]
+            );
+
+            await db.query(
+                "UPDATE posts SET created_at = $1 WHERE id = $2",
+                ["2026-12-08T12:00:00.123455Z", anonymous]
+            );
+
+            const first = await request(app)
+                .get("/api/posts")
+                .query({ limit: 1 })
+                .expect(200);
+
+            const cursor = first.body[0];
+
+            expect(cursor.id).toBe(published);
+            expect(cursor.cursor_created_at).toBe(
+                "2026-12-08T12:00:00.123456Z"
+            );
+
+            if (change === "deleted") {
+                await db.query(
+                    "DELETE FROM posts WHERE id = $1",
+                    [published]
+                );
+            } else {
+                await db.query(
+                    "UPDATE posts SET status = 'hidden' WHERE id = $1",
+                    [published]
+                );
+            }
+
+            const next = await request(app)
+                .get("/api/posts")
+                .query({
+                    limit: 1,
+                    before: cursor.id,
+                    beforeCreatedAt: cursor.cursor_created_at
+                })
+                .expect(200);
+
+            expect(next.body).toHaveLength(1);
+            expect(next.body[0].id).toBe(anonymous);
+        }
+    );
+
+    databaseTest("continues pagination when posts share a timestamp", async () => {
+        if (!db) throw new Error("Test database required");
+
+        const timestamp = "2026-12-08T12:00:00.123456Z";
+
+        await db.query(
+            "UPDATE posts SET created_at = $1 WHERE id IN ($2, $3)",
+            [timestamp, published, anonymous]
+        );
+
+        const expectedIds = [published, anonymous].sort().reverse();
+
+        const first = await request(app)
+            .get("/api/posts")
+            .query({ limit: 1 })
+            .expect(200);
+
+        expect(first.body).toHaveLength(1);
+
+        const cursor = first.body[0];
+
+        expect(cursor.id).toBe(expectedIds[0]);
+        expect(cursor.cursor_created_at).toBe(timestamp);
+
+        const next = await request(app)
+            .get("/api/posts")
+            .query({
+                limit: 1,
+                before: cursor.id,
+                beforeCreatedAt: cursor.cursor_created_at
+            })
+            .expect(200);
+
+        expect(next.body).toHaveLength(1);
+        expect(next.body[0].id).toBe(expectedIds[1]);
     });
 
     it.each([draft, hidden, missing])("returns the same public 404 without content or metadata", async (id) => {
