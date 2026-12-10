@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api/client";
@@ -15,11 +16,10 @@ import { fetchPostById } from "@/lib/api/posts";
 
 import { ROUTES } from "@/constants/routes";
 
-
 export default async function PostDetailPage({
     params,
 }: {
-    params: Promise<{ id: string }>;
+    readonly params: Promise<{ id: string }>;
 }) {
     const { id } = await params;
 
@@ -45,7 +45,7 @@ export default async function PostDetailPage({
     );
 
     return (
-        <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">
+        <main className="mx-auto max-w-2xl space-y-8 px-5 py-10 sm:px-6">
 
             <Link
                 href={ROUTES.POSTS}
@@ -54,49 +54,49 @@ export default async function PostDetailPage({
                 ← Back to stories
             </Link>
 
-            <header className="space-y-3">
-                <div className="flex items-start justify-between gap-4">
+            <header>
+                <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between">
 
                     <div>
-                        <h1 className="text-4xl tracking-tight md:text-5xl">
+                        <h1 className="font-display text-5xl tracking-tight md:text-6xl">
                             {post.deceased_name}
                         </h1>
 
-                        <p className="moriah-muted mt-2 text-sm">
+                        <p className="moriah-muted mt-3 text-sm">
                             {dateLabel}
                         </p>
                     </div>
 
-                    <EditPostButton
-                        postId={post.id}
-                    />
+                    <EditPostButton postId={post.id} />
 
                 </div>
             </header>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg">
-                        Background
+            <Card className="space-y-5 py-6 hover:shadow-sm sm:py-8">
+                <CardHeader className="px-6 sm:px-8">
+                    <CardTitle className="font-display text-2xl font-semibold leading-snug">
+                        <h2>Background</h2>
                     </CardTitle>
                 </CardHeader>
 
-                <CardContent className="whitespace-pre-line">
-                    <p className="leading-relaxed">
+                <CardContent className="px-6 sm:px-8">
+                    <p className="whitespace-pre-line break-words text-base leading-loose">
                         {post.background}
                     </p>
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <CardTitle className="text-lg">
-                        What I wish I could say to {post.deceased_name}
+            <Card className="space-y-5 py-6 hover:shadow-sm sm:py-8">
+                <CardHeader className="px-6 sm:px-8">
+                    <CardTitle className="font-display text-2xl font-semibold italic leading-snug">
+                        <h2>
+                            What I wish I could say to {post.deceased_name}
+                        </h2>
                     </CardTitle>
                 </CardHeader>
 
-                <CardContent className="whitespace-pre-line">
-                    <p className="leading-relaxed">
+                <CardContent className="px-6 sm:px-8">
+                    <p className="whitespace-pre-line break-words text-base leading-loose">
                         {post.content}
                     </p>
                 </CardContent>
