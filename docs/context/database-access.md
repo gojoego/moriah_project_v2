@@ -4,6 +4,8 @@ Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/s
 
 ## Current view
 
+Apply the feedback migration before the feedback route. RLS allows moriah_app to insert only user_id, category, message, contact_email and contact_consent through column grants. SELECT and RETURNING are unavailable.
+
 Express connects directly to PostgreSQL through pg, with no Supabase Auth identity passed to SQL. The hardening migration manages the three application tables and leaves provider-managed objects alone. It enables RLS, removes table and column grants for the API roles and PUBLIC, checks effective inherited access, and removes postgres's schema-specific default grants in public. It can be reapplied after the equivalent manual revocations. No versioned bills table was found. The local Supabase Data API is disabled. Terraform only provisions the project here, and hosted Data API state stays under the approved dashboard procedure.
 
 ### Role and SQL contract

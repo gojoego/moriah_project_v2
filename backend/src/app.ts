@@ -9,6 +9,7 @@ import posts from "./routes/posts";
 import admin from "./routes/admin";
 import resource from "./routes/resource/";
 import chat from "./routes/chat";
+import feedback from "./routes/feedback";
 import { requestIdMiddleware } from "./middleware/requestId";
 import { isDatabaseReady } from "./db";
 import { requestLogger } from "./middleware/requestLogger";
@@ -75,6 +76,7 @@ app.use("/api/admin", admin);
 app.use("/api/resource", resource);
 
 app.use("/api/chat", chat);
+app.use("/api/feedback", feedback);
 
 app.use((_req, res) => {
     res.status(404).json({

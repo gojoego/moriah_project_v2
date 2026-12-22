@@ -5,6 +5,8 @@ Covers: backend/src/tests/posts/posts.getById.test.ts, backend/src/routes/posts/
 
 ## Current view
 
+Profile feedback navigation is separate from the author post list. Feedback never enters public or author post queries.
+
 Public post lists and detail queries filter on published status, including published posts whose author is null. A valid ID for a draft, hidden or missing post returns the same public 404, regardless of the Authorization header. Public reads set no-store at Express and fetch without caching in Next.js. Published post card detail links disable prefetch. Unpublished cards omit the public detail link and retain the owner edit action. Cancel in the editor returns to public detail for a published post and to the profile for a draft or hidden post. This governs future application responses and cannot recall content already rendered, downloaded or held by another service.
 
 Owners load a single post for editing through the authenticated /api/posts/me/:id route. Its SQL binds the actor and post ID. Owner updates and deletes bind both values in the mutation itself. If no row changes, a published matching ID gets the existing 403 and other cases get 404. Admin list and deletion remain independent under the admin role guard.

@@ -5,6 +5,7 @@ import {
     useState,
 } from "react";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import {
@@ -144,7 +145,8 @@ export default function ProfilePage() {
                             />
                         </div>
 
-                        <div className="sm:ml-auto">
+                        <div className="flex flex-wrap items-center gap-4 sm:ml-auto">
+                            <Link className="underline underline-offset-4" href="/feedback">Share your feedback</Link>
                             <LogoutButton />
                         </div>
                     </div>

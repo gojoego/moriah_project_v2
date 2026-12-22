@@ -36,6 +36,7 @@ export function SiteFooter() {
 					<FooterLink href="/">Home</FooterLink>
 					<FooterLink href="/terms">Terms</FooterLink>
 					<FooterLink href="/privacy">Privacy</FooterLink>
+					<FooterLink href="/feedback">Feedback</FooterLink>
 					<FooterLink href="/community-guidelines">Community Guidelines</FooterLink>
 				</div>
 			</div>
