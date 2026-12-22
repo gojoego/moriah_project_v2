@@ -230,3 +230,14 @@ This document describes the intended system architecture.
 Application source code, database migrations, deployment configuration, and CI workflows are authoritative for implementation details.
 
 Update this document when significant architectural changes are introduced.
+
+### Private feedback
+
+The authenticated Next.js page at `/feedback` submits to `POST /api/feedback`.
+Express verifies the current session, applies the existing rate limit and validates the payload with Zod.
+Only the account ID from that session and the validated category, message and contact preferences reach the insert.
+The application has no feedback read path. Account deletion removes feedback even when public remembrances are retained.
+
+Apply `20261217052547_create_feedback_table.sql` before deploying the API, then deploy the frontend.
+Verify the restricted grants and RLS before enabling submissions.
+To roll back, revert the frontend and API in that order and retain the table to preserve submissions.

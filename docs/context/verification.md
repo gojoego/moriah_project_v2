@@ -1,8 +1,11 @@
 # Verification
 
-Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*, supabase/tests/admin_safeguards.sql, supabase/tests/account_sessions.sql, supabase/tests/account_deletion.sql
+Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*, supabase/tests/admin_safeguards.sql, supabase/tests/account_sessions.sql, supabase/tests/account_deletion.sql, supabase/tests/feedback.sql
 
 ## Current view
+
+Scope feedback validation assertions to the form because the Next.js route announcer also uses an alert.
+Run supabase/tests/feedback.sql with psql as a local administrator able to SET ROLE moriah_app. It rolls back a synthetic insert and account deletion after checking effective grants and RLS. The feedback Jest suite checks the API contract. frontend/tests/feedback.spec.ts uses a seeded local login and retries a simulated failure against the real API.
 
 The Playwright logout case checks server revocation by replaying a retired bearer against the disposable E2E backend.
 
