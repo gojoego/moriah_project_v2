@@ -6,6 +6,8 @@ Covers: backend/src/schemas/pagination.ts, backend/src/schemas/resource.ts, back
 
 Resource and chat search use independent per-client in-memory rate limits of 60 and 30 requests per 15 minutes. Resource queries default to 50 results, cap caller-selected limits at 100, and bound search and offset. Chat messages retain the existing length limit, and the interface provides immediate support information if the lookup fails or is throttled.
 
+Feedback has an independent in-memory IP budget of 100 requests per 15 minutes. The general limiter still shares its counter between authentication and administration.
+
 Authentication retains the existing general IP and account budgets without the E2E-only skip. Account keys can still be targeted to temporarily deny access, and in-memory counters are specific to each process. Confirm the trusted proxy boundary and effective limiter behavior across deployed Machines before beta. Password recovery has its own budget.
 
 ## Lessons

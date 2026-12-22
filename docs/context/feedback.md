@@ -5,7 +5,7 @@ Covers: supabase/migrations/20261217052547_create_feedback_table.sql, supabase/t
 ## Current view
 
 Signed-in members open /feedback from the footer or profile. FeedbackForm checks the displayed session against storage before sending the original bearer. It preserves failed drafts in memory and resets on success.
-POST /api/feedback uses rateLimiter and authMiddleware. feedbackSchema accepts the six migration categories, counts 10–2,000 trimmed Unicode code points and requires a valid email exactly when consent is true.
+POST /api/feedback uses its own feedbackRateLimiter (100 requests per IP per 15 minutes) before authMiddleware. feedbackSchema accepts the six migration categories, counts 10–2,000 trimmed Unicode code points and requires a valid email exactly when consent is true.
 insertFeedback supplies only five allowed values without RETURNING. A 201 receipt contains no submitted data. There is no retrieval endpoint or urgent support monitoring.
 The form exposes errors through its own alert and completion through a status region.
 Run the feedback Jest and Playwright suites and supabase/tests/feedback.sql against a local synthetic environment. See docs/ARCHITECTURE.md for rollout.

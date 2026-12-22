@@ -6,6 +6,8 @@ Covers: docs/context/authentication.md, backend/src/utils/jwt.ts, backend/src/mi
 
 The profile links to /feedback. The form checks the stored bearer against the displayed session before sending, and the API resolves the active account through authMiddleware.
 
+Authentication and administration share the general IP limiter. Feedback uses the same settings with an independent counter.
+
 Login and invite-gated signup issue 24-hour HS256 bearer tokens containing the account UUID, session version and registered JWT claims. Verification requires the fixed issuer moriah-api and audience moriah-web. Protected routes load the active account and its current role from PostgreSQL and reject a missing account or stale session version. Tokens from before this release require sign-in again. The browser still stores its bearer token locally. Moving authentication to HttpOnly cookies is deferred.
 
 The migration adds an account session version and rotates it in the same database update as a password or role change. POST /api/auth/logout rotates the matching account version and signs out every device. Its conditional update prevents a delayed logout from revoking a newer version. On a server or network error the UI reports that sign-out failed so the user can retry. Account deletion invalidates all sessions by removing the account row. Requests already authorized and in flight can finish. Each authenticated request needs a database account lookup and bearer credentials remain exposed to scripts running in the browser before expiration or revocation.

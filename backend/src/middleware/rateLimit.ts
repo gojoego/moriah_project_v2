@@ -1,11 +1,14 @@
 import rateLimit from "express-rate-limit";
 
-export const rateLimiter = rateLimit({
+const generalIpOptions = {
     windowMs: 15 * 60 * 1000,
     max: 100,
     standardHeaders: true,
     legacyHeaders: false,
-});
+};
+
+export const rateLimiter = rateLimit(generalIpOptions);
+export const feedbackRateLimiter = rateLimit(generalIpOptions);
 
 export const loginAccountRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
