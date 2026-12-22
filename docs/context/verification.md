@@ -7,6 +7,8 @@ Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .c
 Scope feedback validation assertions to the form because the Next.js route announcer also uses an alert.
 Run supabase/tests/feedback.sql with psql as a local administrator able to SET ROLE moriah_app. It rolls back a synthetic insert and account deletion after checking effective grants and RLS. The feedback Jest suite checks the API contract. frontend/tests/feedback.spec.ts uses a seeded local login and retries a simulated failure against the real API.
 
+The feedback Jest suite exhausts the feedback IP budget and checks that logout and admin stats still reach authentication with 99 and 98 general requests remaining.
+
 The Playwright logout case checks server revocation by replaying a retired bearer against the disposable E2E backend.
 
 The [CI workflow](../../.github/workflows/ci.yml) runs Full Stack CI on pull requests to `main` and the Playwright matrix on pull requests and pushes to `main` and `master`. Both jobs read Node.js 24 LTS from [`.nvmrc`](../../.nvmrc). Use the same Node major for CYC and local development. The Fly.io Dockerfile uses Node 24 on Debian Bookworm Slim, and the frontend's `engines.node` selects Node 24.x on Vercel. From the repository root, `npm run check` is the quick local type and lint pass. The separate CYC commands give each check its own result.

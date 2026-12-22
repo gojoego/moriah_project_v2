@@ -57,3 +57,18 @@ it("keeps database diagnostics out of responses and logs", async () => {
         log.mockRestore();
     }
 });
+
+it("keeps the shared auth and admin budget intact when feedback is exhausted", async () => {
+    const client = { "X-Forwarded-For": "192.0.2.42" };
+    // The IP limiter runs before authentication, so no account or writes are needed.
+    for (let i = 0; i < 100; i++) {
+        await request(app).post("/api/feedback").set(client).expect(401);
+    }
+    await request(app).post("/api/feedback").set(client).expect(429);
+
+    const logout = await request(app).post("/api/auth/logout").set(client);
+    const stats = await request(app).get("/api/admin/stats").set(client);
+    expect([logout.status, stats.status]).toEqual([401, 401]);
+    expect(logout.headers["ratelimit-remaining"]).toBe("99");
+    expect(stats.headers["ratelimit-remaining"]).toBe("98");
+});
