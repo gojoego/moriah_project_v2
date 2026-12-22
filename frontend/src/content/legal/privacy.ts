@@ -1,5 +1,5 @@
-export const PRIVACY_EFFECTIVE_DATE = "October 11, 2026";
-export const PRIVACY_VERSION = "2026-10-11";
+export const PRIVACY_EFFECTIVE_DATE = "December 22, 2026";
+export const PRIVACY_VERSION = "2026-12-22";
 
 export const PRIVACY_SECTIONS = [
     {
@@ -14,6 +14,7 @@ export const PRIVACY_SECTIONS = [
         paragraphs: [
             "When you create an account, we may collect information such as your display name, email address, password credentials, and other information you choose to provide.",
             "When you create a remembrance or otherwise submit content, we collect the information you choose to include in that content.",
+            "We store your feedback category and message with your account to improve the service. Feedback is private and is not published to the community. We store a contact email only when you provide it and consent to follow-up about your feedback. Deleting your account also deletes your feedback and its contact details.",
             "You should avoid including sensitive personal information that you do not want stored or displayed through the service.",
         ],
     },
