@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ROUTES } from "@/constants/routes";
@@ -56,6 +56,7 @@ interface ThreadProps {
 }
 
 function Thread({ postId, token, admin }: ThreadProps) {
+    const { refreshUser } = useAuth();
     const [comments, setComments] = useState<PublicComment[]>([]);
     const [cursor, setCursor] = useState<CommentCursor>();
     const [pageRequest, setPageRequest] = useState<{ after?: CommentCursor }>({});
@@ -87,25 +88,41 @@ function Thread({ postId, token, admin }: ThreadProps) {
         return () => controller.abort();
     }, [postId, pageRequest]);
 
+    const expireSession = useCallback(() => {
+        setExpired(true);
+        if (token && getToken() === token) {
+            // Keep the invitation visible even if revalidation is offline.
+            void refreshUser().catch(() => {});
+        }
+    }, [token, refreshUser]);
+
+    // Pages can overlap in flight. Only a mutation or thread reset invalidates all checks.
+    const ownership = useRef<{ requested: Set<string>; controller: AbortController } | null>(null);
+    useEffect(() => () => {
+        ownership.current?.controller.abort();
+        ownership.current = null;
+    }, [token, expired]);
+
     useEffect(() => {
         if (!token || expired || !comments.length) return;
-        const controller = new AbortController();
-        fetchOwnedCommentIds(comments.map(c => c.id), token, controller.signal).then(ids => {
+        ownership.current ??= { requested: new Set(), controller: new AbortController() };
+        const { requested, controller } = ownership.current;
+        const unchecked = comments.map(c => c.id).filter(id => !requested.has(id));
+        if (!unchecked.length) return;
+        for (const id of unchecked) requested.add(id);
+        fetchOwnedCommentIds(unchecked, token, controller.signal).then(ids => {
             if (controller.signal.aborted) return;
             if (getToken() !== token) {
                 setExpired(true);
                 return;
             }
-            setOwned(ids);
-            setOwnershipError(false);
+            setOwned(previous => new Set([...previous, ...ids]));
         }).catch(error => {
             if (controller.signal.aborted) return;
-            setOwned(new Set());
-            if (error instanceof ApiError && error.status === 401) setExpired(true);
+            if (error instanceof ApiError && error.status === 401) expireSession();
             else setOwnershipError(true);
         });
-        return () => controller.abort();
-    }, [comments, token, expired]);
+    }, [comments, token, expired, expireSession]);
 
     // Move focus after the dialog and its trigger have left the document.
     useEffect(() => {
@@ -122,11 +139,16 @@ function Thread({ postId, token, admin }: ThreadProps) {
             else if (action === "delete") await deleteComment(value, token);
             else await hideComment(value, token);
             if (getToken() !== token) throw new ApiError("Session changed", 401);
+            ownership.current?.controller.abort();
+            ownership.current = null;
+            setOwned(new Set());
+            setOwnershipError(false);
             setComments(previous => created ? [...previous, created] : previous.filter(c => c.id !== value));
             setStatus(created ? "Comment posted." : action === "delete" ? "Comment deleted." : "Comment hidden from the community.");
         } catch (error) {
             if (getToken() !== token || (error instanceof ApiError && (error.status === 401 || error.status === 403))) {
-                setExpired(true);
+                if (error instanceof ApiError && error.status === 401) expireSession();
+                else setExpired(true);
                 throw new Error("Please sign in again.");
             }
             if (error instanceof ApiError && error.status === 429) {

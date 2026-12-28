@@ -6,7 +6,8 @@ Covers: backend/src/controllers/commentsController.ts, backend/src/services/comm
 
 PostDetailPage remains a Server Component. Its CommentsSection renders a client thread below the remembrance cards. Public pages retain the exact timestamp cursor, independent of local creations, and merge by comment ID.
 The form trims and counts Unicode code points. Successful actions focus the status announcement after rendering. Failed writes keep the draft and failed deletions keep the confirmation dialog open. Admin hiding changes visibility only.
-The displayed session must match the stored bearer. Thread state resets on session or post changes. Ownership is fetched in groups of up to 50 after list changes and stale responses cannot grant controls to another account.
+The displayed session must match the stored bearer. Thread state resets on session or post changes. Pagination checks only new IDs, including when earlier checks are in flight. Successful mutations cancel outstanding lookups and refresh all remaining IDs in batches of up to 50. Stale responses cannot grant controls to another account.
+MVP limitation: if a create commits but its response is lost, retrying the retained draft can create a duplicate. The API does not reconcile retries.
 
 See [the comments API](../ARCHITECTURE.md#remembrance-comments) for route contracts, pagination and rollout.
 The posts router runs commentCreationLimiter and authMiddleware before createCommentController. The comments router handles ownership and author deletion. The admin router gates status changes.

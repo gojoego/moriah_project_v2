@@ -123,23 +123,25 @@ test("admin hides without deleting and loses privileges on session change", asyn
         id: "fixture", role: "admin", displayName: "A reader", email: "test@example.invalid",
     } }));
     await mockPages(page, 61);
-    const batches: number[] = [];
+    const batches: string[][] = [];
     await page.route("**/api/comments/me/ownership", route => {
         const { ids } = route.request().postDataJSON();
-        batches.push(ids.length);
+        batches.push(ids);
         expect(ids.length).toBeLessThanOrEqual(50);
         return route.fulfill({ json: ids.includes(rows[0].id) ? [rows[0].id] : [] });
     });
     await page.goto(story.url);
     const thread = page.getByRole("region", { name: "Comments" });
     const articles = thread.getByRole("article");
+    await expect(articles.first().getByRole("button", { name: "Delete" })).toBeVisible();
     for (const count of [40, 60, 61]) {
         await thread.getByRole("button", { name: "Load more" }).click();
         await expect(articles).toHaveCount(count);
+        await expect.poll(() => batches.flat()).toEqual(rows.slice(0, count).map(row => row.id));
     }
     await expect(thread.getByRole("button", { name: "Delete" })).toHaveCount(1);
     await expect(articles.first().getByRole("button", { name: "Delete" })).toBeVisible();
-    await expect.poll(() => batches.includes(11)).toBe(true);
+    expect(batches.map(batch => batch.length)).toEqual([20, 20, 20, 1]);
     const before = batches.length;
     await page.route("**/api/admin/comments/*/status", async route => {
         expect(route.request().method()).toBe("PATCH");
@@ -149,7 +151,8 @@ test("admin hides without deleting and loses privileges on session change", asyn
     });
     await articles.nth(1).getByRole("button", { name: "Hide" }).click();
     await expect(articles).toHaveCount(60);
-    await expect.poll(() => batches.length).toBeGreaterThan(before);
+    await expect.poll(() => batches.slice(before).flat()).toEqual(rows.filter((_, i) => i !== 1).map(row => row.id));
+    expect(batches.slice(before).map(batch => batch.length)).toEqual([50, 10]);
     await expect(articles.first().getByRole("button", { name: "Delete" })).toBeVisible();
     const other = await page.context().newPage();
     await other.goto("/privacy");
@@ -202,4 +205,49 @@ test("a changed stored bearer cannot submit under a cached account", async ({ pa
     await thread.getByRole("button", { name: "Post comment" }).click();
     await expect(thread.getByRole("link", { name: /sign in/i })).toBeVisible();
     expect(attempts).toBe(0);
+});
+
+for (const source of ["ownership", "post"]) {
+    test(`${source} 401 revalidates the session and invites sign-in`, async ({ page, story }) => {
+        await signedIn(page, story.token);
+        await mockPages(page, source === "ownership" ? 1 : 0);
+        let rejected = false;
+        await page.route("**/api/users/me", route => rejected
+            ? route.fulfill({ status: 401, json: {} })
+            : route.continue());
+        const url = source === "ownership" ? "**/api/comments/me/ownership" : "**/api/posts/*/comments";
+        await page.route(url, route => {
+            rejected = true;
+            return route.fulfill({ status: 401, json: {} });
+        });
+        await page.goto(story.url);
+        const thread = page.getByRole("region", { name: "Comments" });
+        if (source === "post") {
+            await thread.getByRole("textbox").fill("A memory");
+            await thread.getByRole("button", { name: "Post comment" }).click();
+        }
+        await expect(thread.getByRole("link", { name: /sign in/i })).toBeVisible();
+        await expect(thread.getByRole("textbox")).toHaveCount(0);
+    });
+}
+
+test("a late 401 does not revalidate a replacement bearer", async ({ page, story }) => {
+    await signedIn(page, story.token);
+    await mockPages(page, 0);
+    await page.goto(story.url);
+    const thread = page.getByRole("region", { name: "Comments" });
+    await thread.getByRole("textbox").fill("A memory");
+    let refreshes = 0;
+    await page.route("**/api/users/me", route => {
+        refreshes++;
+        return route.fulfill({ status: 401, json: {} });
+    });
+    await page.route("**/api/posts/*/comments", async route => {
+        await page.evaluate(() => localStorage.setItem("moriah-token", "replacement"));
+        await route.fulfill({ status: 401, json: {} });
+    });
+    await thread.getByRole("button", { name: "Post comment" }).click();
+    await expect(thread.getByRole("link", { name: /sign in/i })).toBeVisible();
+    expect(await page.evaluate(() => localStorage.getItem("moriah-token"))).toBe("replacement");
+    expect(refreshes).toBe(0);
 });
