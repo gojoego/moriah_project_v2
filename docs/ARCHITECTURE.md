@@ -261,3 +261,9 @@ Creation has a separate per-IP budget of 100 attempts per 15 minutes per process
 Apply `20261228013427_create_comments_table.sql` then `20261228020000_allow_comment_audit_actions.sql` before deploying the API.
 The second migration permits two new audit actions without changing grants. Schedule for the table lock needed to validate the check.
 Roll back the API first. Keep the additive schema and audit history in place, since the previous constraint rejects recorded comment events.
+
+#### Comments on the detail page
+
+The server-rendered remembrance mounts a client comments section below its cards. Visitors can read the public thread and follow the sign-in link. Members post plain text and can permanently delete their own displayed comments after confirmation. Administrators can hide visible comments. There is no hidden-comment list or restoration UI.
+
+The client requests 20 rows at a time and uses the last server row as its cursor, even when a newly posted comment is already visible. It merges subsequent pages by ID. Ownership checks use batches of at most 50 IDs and run again after successful changes. Session changes discard the old thread state, including drafts and ownership. A failed submission in the same session preserves the draft.

@@ -5,6 +5,8 @@ Covers: backend/src/tests/posts/posts.getById.test.ts, backend/src/routes/posts/
 
 ## Current view
 
+PostDetailPage renders CommentsSection below the cards only after the public post resolves. Comment controls use the comment ownership endpoint independently of post editing.
+
 GET /api/posts/:postId/comments uses the existing posts budget and published-parent rules. Creation runs before that limiter with a separate budget and a parent lock. See [Comments](comments.md).
 
 The profile’s “Share feedback” action is separate from the author post list. Feedback never enters public or author post queries.
