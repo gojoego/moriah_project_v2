@@ -10,6 +10,7 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 
+import { CommentsSection } from "@/components/comments/CommentsSection";
 import { EditPostButton } from "@/components/posts/EditPostButton";
 
 import { fetchPostById } from "@/lib/api/posts";
@@ -102,6 +103,7 @@ export default async function PostDetailPage({
                 </CardContent>
             </Card>
 
+            <CommentsSection postId={post.id} />
         </main>
     );
 }

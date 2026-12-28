@@ -1,0 +1,180 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { ROUTES } from "@/constants/routes";
+import { useAuth } from "@/hooks/useAuth";
+import { getToken } from "@/lib/auth";
+import { ApiError } from "@/lib/api/client";
+import {
+    commentPageSize, createComment, deleteComment, fetchComments, fetchOwnedCommentIds, hideComment,
+} from "@/lib/api/comments";
+import type { CommentCursor, PublicComment } from "@/types/comment";
+import { CommentForm } from "./CommentForm";
+import { CommentItem } from "./CommentItem";
+
+function subscribeSession(update: () => void) {
+    window.addEventListener("storage", update);
+    window.addEventListener("focus", update);
+    return () => {
+        window.removeEventListener("storage", update);
+        window.removeEventListener("focus", update);
+    };
+}
+
+export function CommentsSection({ postId }: { postId: string }) {
+    const { user, sessionToken, isLoading } = useAuth();
+    const stored = useSyncExternalStore(subscribeSession, getToken, () => null);
+    const token = user && stored === sessionToken ? sessionToken : null;
+
+    // Reset the entire thread on session replacement without putting bearer values in React keys.
+    const [session, setSession] = useState({ token, revision: 0 });
+    if (session.token !== token) {
+        setSession({ token, revision: session.revision + 1 });
+    }
+
+    return (
+        <section aria-labelledby="comments-title">
+            <Card className="px-5 py-6 sm:p-8">
+                <h2 id="comments-title" className="font-display text-3xl font-semibold">Comments</h2>
+                <p className="mb-6 mt-1 leading-relaxed">Share a kind word, a memory, or a message of support.</p>
+                {isLoading ? <p role="status">Loading comments…</p> : (
+                    <Thread key={postId + ":" + session.revision} postId={postId} token={token}
+                        admin={!!token && user?.role === "admin"} />
+                )}
+            </Card>
+        </section>
+    );
+}
+
+interface ThreadProps {
+    postId: string;
+    token: string | null;
+    admin: boolean;
+}
+
+function Thread({ postId, token, admin }: ThreadProps) {
+    const [comments, setComments] = useState<PublicComment[]>([]);
+    const [cursor, setCursor] = useState<CommentCursor>();
+    const [pageRequest, setPageRequest] = useState<{ after?: CommentCursor }>({});
+    const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
+    const [owned, setOwned] = useState<Set<string>>(new Set());
+    const [ownershipError, setOwnershipError] = useState(false);
+    const [pending, setPending] = useState<"post" | "delete" | "hide">();
+    const [status, setStatus] = useState("");
+    const [expired, setExpired] = useState(false);
+    const announcement = useRef<HTMLParagraphElement>(null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        fetchComments(postId, pageRequest.after, controller.signal).then(page => {
+            if (controller.signal.aborted) return;
+            // The next boundary belongs to the server page, even if a newer local post is visible.
+            setCursor(page.length === commentPageSize ? page[page.length - 1] : undefined);
+            setComments(previous => {
+                const merged = new Map(previous.map(row => [row.id, row]));
+                for (const row of page) merged.set(row.id, row);
+                return Array.from(merged.values()).sort((a, b) =>
+                    a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
+            });
+            setLoading(false);
+        }).catch(() => {
+            if (!controller.signal.aborted) { setLoadError(true); setLoading(false); }
+        });
+        return () => controller.abort();
+    }, [postId, pageRequest]);
+
+    useEffect(() => {
+        if (!token || expired || !comments.length) return;
+        const controller = new AbortController();
+        fetchOwnedCommentIds(comments.map(c => c.id), token, controller.signal).then(ids => {
+            if (controller.signal.aborted) return;
+            if (getToken() !== token) {
+                setExpired(true);
+                return;
+            }
+            setOwned(ids);
+            setOwnershipError(false);
+        }).catch(error => {
+            if (controller.signal.aborted) return;
+            setOwned(new Set());
+            if (error instanceof ApiError && error.status === 401) setExpired(true);
+            else setOwnershipError(true);
+        });
+        return () => controller.abort();
+    }, [comments, token, expired]);
+
+    // Move focus after the dialog and its trigger have left the document.
+    useEffect(() => {
+        if (status) announcement.current?.focus();
+    }, [status]);
+
+    async function mutate(action: "post" | "delete" | "hide", value: string) {
+        if (!token || expired || pending) throw new Error("Please sign in again.");
+        setPending(action);
+        setStatus("");
+        try {
+            let created: PublicComment | undefined;
+            if (action === "post") created = await createComment(postId, value, token);
+            else if (action === "delete") await deleteComment(value, token);
+            else await hideComment(value, token);
+            if (getToken() !== token) throw new ApiError("Session changed", 401);
+            setComments(previous => created ? [...previous, created] : previous.filter(c => c.id !== value));
+            setStatus(created ? "Comment posted." : action === "delete" ? "Comment deleted." : "Comment hidden from the community.");
+        } catch (error) {
+            if (getToken() !== token || (error instanceof ApiError && (error.status === 401 || error.status === 403))) {
+                setExpired(true);
+                throw new Error("Please sign in again.");
+            }
+            if (error instanceof ApiError && error.status === 429) {
+                throw new Error("Please wait a little before you try again.");
+            }
+            throw new Error(`Couldn’t ${action} this comment. Please try again.`);
+        } finally {
+            setPending(undefined);
+        }
+    }
+
+    const disabled = loading || !!pending;
+    return (
+        <>
+            {token && (
+                <CommentForm disabled={disabled || expired || (loadError && !pageRequest.after)} pending={pending === "post"}
+                    onPost={content => mutate("post", content)} />
+            )}
+            {(!token || expired) && (
+                <Link className="font-medium underline underline-offset-4" href={ROUTES.LOGIN}>
+                    Sign in to share a comment
+                </Link>
+            )}
+            <p ref={announcement} tabIndex={-1} role="status" className="mt-4 text-sm font-medium empty:sr-only">
+                {loading ? "Loading comments…" : status}
+            </p>
+            {ownershipError && <p role="alert">We couldn’t check which comments are yours. Please reload to try again.</p>}
+            {comments.length > 0 && (
+                <div className="mt-5 divide-y divide-border border-t border-border">
+                    {comments.map(comment => (
+                        <CommentItem key={comment.id} comment={comment} disabled={disabled}
+                            owned={!expired && owned.has(comment.id)} admin={!expired && admin}
+                            onRemove={action => mutate(action, comment.id)} />
+                    ))}
+                </div>
+            )}
+            {!comments.length && !loading && !loadError && <p className="mt-6">No comments yet.</p>}
+            {loadError && <p role="alert" className="my-4">We couldn’t load comments.</p>}
+            {(cursor || loadError) && (
+                <Button variant="outline" disabled={disabled} onClick={() => {
+                    setLoading(true);
+                    setStatus("");
+                    setPageRequest(loadError ? { ...pageRequest } : { after: cursor });
+                    setLoadError(false);
+                }}>
+                    {loadError ? "Try again" : "Load more"}
+                </Button>
+            )}
+        </>
+    );
+}
