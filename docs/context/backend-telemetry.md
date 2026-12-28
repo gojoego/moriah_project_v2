@@ -4,6 +4,8 @@ Covers: backend/src/app.ts, backend/src/instrumentation.ts, backend/src/middlewa
 
 ## Current view
 
+Comments routes use the request metadata logger and generic Express error handler. Keep comment content and SQL diagnostics out of telemetry.
+
 Feedback submission replaces database exceptions with a static error before forwarding to the global handler, so row diagnostics never reach logs or Sentry.
 
 Production Sentry uses the existing backend SDK in error-only mode. Automatic integrations, breadcrumbs, logs, traces, and trace propagation are off. The transport reconstructs an exception envelope from an SDK event ID and timestamp with a fixed exception label. It discards stack contents, request data, attachments, user data, and every other signal. Error details, individual request correlation in Sentry, and source locations are unavailable. Routine failures remain visible through local service diagnostics and response statuses.

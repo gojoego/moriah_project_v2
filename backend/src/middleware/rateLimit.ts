@@ -10,6 +10,14 @@ const generalIpOptions = {
 export const rateLimiter = rateLimit(generalIpOptions);
 export const feedbackRateLimiter = rateLimit(generalIpOptions);
 
+export const commentCreationLimiter = rateLimit(generalIpOptions);
+export const commentAccessLimiter = rateLimit(generalIpOptions);
+
+export const postsLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 100
+});
+
 export const loginAccountRateLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,

@@ -13,7 +13,14 @@ import {
 
 import { authMiddleware } from "../../middleware/auth";
 
+import { commentCreationLimiter, postsLimiter } from "../../middleware/rateLimit";
+import { createCommentController, listCommentsController } from "../../controllers/commentsController";
+
 const router = Router();
+
+router.post("/:postId/comments", commentCreationLimiter, authMiddleware, createCommentController);
+router.use(postsLimiter);
+router.get("/:postId/comments", listCommentsController);
 
 router.get("/", getAllPostsController);
 

@@ -10,7 +10,7 @@ test.describe('Logout', () => {
         await page.goto('/auth/login');
 
         await page.getByPlaceholder('Email').fill(
-            process.env.PLAYWRIGHT_TEST_EMAIL!
+            'e2e-logout@moriahproject.org'
         );
 
         await page.getByPlaceholder('Password').fill(

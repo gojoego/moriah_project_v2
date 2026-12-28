@@ -1,8 +1,10 @@
 # Account retention
 
-Covers: backend/src/db/queries/users.ts, backend/src/controllers/usersController.ts, backend/src/services/usersService.ts, backend/src/routes/users/index.ts, backend/src/schemas/users.ts, backend/src/tests/users/users.me.test.ts, frontend/src/components/profile/DeleteAccountForm.tsx, frontend/src/app/user_profile/page.tsx, frontend/src/lib/api/users.ts, frontend/tests/auth/delete-account.spec.ts, supabase/migrations/20261208002000_delete_own_account.sql, supabase/tests/account_deletion.sql, frontend/src/contexts/AuthContext.tsx, frontend/src/types/auth.ts
+Covers: backend/src/db/queries/users.ts, backend/src/controllers/usersController.ts, backend/src/services/usersService.ts, backend/src/routes/users/index.ts, backend/src/schemas/users.ts, backend/src/tests/users/users.me.test.ts, frontend/src/components/profile/DeleteAccountForm.tsx, frontend/src/app/user_profile/page.tsx, frontend/src/lib/api/users.ts, frontend/tests/auth/delete-account.spec.ts, supabase/migrations/20261208002000_delete_own_account.sql, supabase/tests/account_deletion.sql, frontend/src/contexts/AuthContext.tsx, frontend/src/types/auth.ts, supabase/tests/comments.sql
 
 ## Current view
+
+The comment foreign keys cascade on post and author deletion. Anonymous preservation keeps other people’s comments on preserved posts and removes the departing user’s comments everywhere.
 
 Deleting a user cascades to private feedback submitted through “Share feedback” and optional contact details regardless of the public remembrance retention choice.
 

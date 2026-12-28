@@ -241,3 +241,29 @@ The application has no feedback read path. Account deletion removes feedback eve
 Apply `20261217052547_create_feedback_table.sql` before deploying the API, then deploy the frontend.
 Verify the restricted grants and RLS before enabling submissions.
 To roll back, revert the frontend and API in that order and retain the table to preserve submissions.
+
+### Remembrance comments
+
+| Endpoint | Contract |
+| --- | --- |
+| GET `/api/posts/:postId/comments` | Public, no-store. Returns an array of published comments on a published post, oldest first. An empty page returns `[]`. |
+| POST `/api/posts/:postId/comments` | Bearer required. Send only `{ "content": "..." }` with 1–2,000 Unicode characters after trimming. Returns 201 with the published comment. |
+| POST `/api/comments/me/ownership` | Bearer required. Send `{ "ids": [...] }` with 1–50 comment UUIDs. Returns an array of visible IDs belonging to the current account. |
+| DELETE `/api/comments/:commentId` | Author only, including hidden comments on a published parent. Returns 204. |
+| PATCH `/api/admin/comments/:commentId/status` | Admin only. Send `{ "status": "hidden" }` or `{ "status": "published" }`. Returns 204 even if unchanged. |
+
+Each public comment contains only `id`, `author_name`, `content` and `created_at`. Render content as plain text.
+Pages default to 20 rows. Use `limit` from 1 to 50 and either `offset` from 0 to 1,000 or the last row's `after` (ID) and `afterCreatedAt` (unchanged UTC timestamp, including microseconds). Do not round the timestamp through a JavaScript Date.
+Clear ownership on session changes and refresh it after mutations. Public rows contain no account IDs.
+Expect 400 for invalid input, 401 for missing or expired credentials on protected routes, 403 for non-admin moderation, 404 for unavailable targets or another author's deletion, and 429 for throttling.
+Creation has a separate per-IP budget of 100 attempts per 15 minutes per process.
+
+Apply `20261228013427_create_comments_table.sql` then `20261228020000_allow_comment_audit_actions.sql` before deploying the API.
+The second migration permits two new audit actions without changing grants. Schedule for the table lock needed to validate the check.
+Roll back the API first. Keep the additive schema and audit history in place, since the previous constraint rejects recorded comment events.
+
+#### Comments on the detail page
+
+The server-rendered remembrance mounts a client comments section below its cards. Visitors can read the public thread and follow the sign-in link. Members post plain text and can permanently delete their own displayed comments after confirmation. Administrators can hide visible comments. There is no hidden-comment list or restoration UI.
+
+The client requests 20 rows at a time and uses the last server row as its cursor, even when a newly posted comment is already visible. It merges subsequent pages by ID. Ownership checks use batches of at most 50 IDs and run again after successful changes. Session changes discard the old thread state, including drafts and ownership. A failed submission in the same session preserves the draft.
