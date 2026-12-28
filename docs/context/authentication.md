@@ -4,6 +4,8 @@ Covers: docs/context/authentication.md, backend/src/utils/jwt.ts, backend/src/mi
 
 ## Current view
 
+Comment creation, ownership and deletion take identity from authMiddleware. Moderation uses the admin router and verifies the role and session again in the audit statement.
+
 The “Share feedback” link beside Log Out opens /feedback. The form checks the stored bearer against the displayed session before sending, and the API resolves the active account through authMiddleware.
 
 Authentication and administration share the general IP limiter. Feedback uses the same settings with an independent counter.

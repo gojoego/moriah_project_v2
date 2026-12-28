@@ -4,6 +4,8 @@ Covers: supabase/migrations/20261217052547_create_feedback_table.sql, supabase/t
 
 ## Current view
 
+The feedback IP budget remains independent of comment creation, even for requests rejected before authentication.
+
 Signed-in members open /feedback from the footer or the profile’s “Share feedback” outline link. FeedbackForm checks the displayed session against storage before sending the original bearer. It preserves failed drafts in memory and resets on success.
 POST /api/feedback uses its own feedbackRateLimiter (100 requests per IP per 15 minutes) before authMiddleware. feedbackSchema accepts the six migration categories, counts 10–2,000 trimmed Unicode code points and requires a valid email exactly when consent is true.
 insertFeedback supplies only five allowed values without RETURNING. A 201 receipt contains no submitted data. There is no retrieval endpoint or urgent support monitoring.

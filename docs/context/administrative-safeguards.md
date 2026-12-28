@@ -1,8 +1,10 @@
 # Administrative safeguards
 
-Covers: backend/src/db/queries/admin.ts, backend/src/controllers/adminController.ts, backend/src/services/adminService.ts, backend/src/tests/admin/admin.auth.test.ts, supabase/migrations/20261208001000_guard_administrative_mutations.sql, supabase/migrations/20261208003000_require_read_committed_admin_changes.sql, supabase/tests/admin_safeguards.sql, backend/src/db/queries/users.ts, backend/src/controllers/usersController.ts, backend/src/services/usersService.ts, backend/src/routes/users/index.ts, backend/src/schemas/users.ts, backend/src/tests/users/users.me.test.ts, frontend/src/components/profile/DeleteAccountForm.tsx, frontend/src/app/user_profile/page.tsx, frontend/src/lib/api/users.ts, frontend/tests/auth/delete-account.spec.ts, supabase/migrations/20261208002000_delete_own_account.sql, supabase/tests/account_deletion.sql, frontend/src/contexts/AuthContext.tsx, frontend/src/types/auth.ts
+Covers: backend/src/db/queries/admin.ts, backend/src/controllers/adminController.ts, backend/src/services/adminService.ts, backend/src/tests/admin/admin.auth.test.ts, supabase/migrations/20261208001000_guard_administrative_mutations.sql, supabase/migrations/20261208003000_require_read_committed_admin_changes.sql, supabase/tests/admin_safeguards.sql, backend/src/db/queries/users.ts, backend/src/controllers/usersController.ts, backend/src/services/usersService.ts, backend/src/routes/users/index.ts, backend/src/schemas/users.ts, backend/src/tests/users/users.me.test.ts, frontend/src/components/profile/DeleteAccountForm.tsx, frontend/src/app/user_profile/page.tsx, frontend/src/lib/api/users.ts, frontend/tests/auth/delete-account.spec.ts, supabase/migrations/20261208002000_delete_own_account.sql, supabase/tests/account_deletion.sql, frontend/src/contexts/AuthContext.tsx, frontend/src/types/auth.ts, backend/src/routes/admin/index.ts, supabase/migrations/20261228020000_allow_comment_audit_actions.sql
 
 ## Current view
+
+PATCH /api/admin/comments/:commentId/status rechecks the active admin in SQL. Only changes record comment_hidden or comment_published with actor and comment UUIDs in the same statement. Repeating a status creates no event.
 
 The profile’s “Share feedback” link is available to ordinary accounts. It grants no administrative access or review capability.
 
