@@ -4,7 +4,7 @@ Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .c
 
 ## Current view
 
-Scope feedback validation assertions to the form because the Next.js route announcer also uses an alert.
+Locate the profile link by its accessible name “Share feedback”. Scope feedback validation assertions to the form because the Next.js route announcer also uses an alert.
 Run supabase/tests/feedback.sql with psql as a local administrator able to SET ROLE moriah_app. It rolls back a synthetic insert and account deletion after checking effective grants and RLS. The feedback Jest suite checks the API contract. frontend/tests/feedback.spec.ts uses a seeded local login and retries a simulated failure against the real API.
 
 The feedback Jest suite exhausts the feedback IP budget and checks that logout and admin stats still reach authentication with 99 and 98 general requests remaining.

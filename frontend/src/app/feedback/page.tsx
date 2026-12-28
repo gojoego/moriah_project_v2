@@ -12,6 +12,8 @@ import { getToken } from "@/lib/auth";
 import { ApiError } from "@/lib/api/client";
 import { submitFeedback } from "@/lib/api/feedback";
 
+const fieldStyle = "border-card-foreground/60 focus-visible:border-card-foreground focus-visible:ring-2 focus-visible:ring-card-foreground focus-visible:ring-offset-2 focus-visible:ring-offset-card";
+
 const categories = {
     feature_request: "Feature request",
     bug_report: "Report a bug",
@@ -82,35 +84,43 @@ function FeedbackForm({ token }: { token: string }) {
         <div className="mx-auto max-w-2xl space-y-6 px-6 py-12">
             <h1 className="font-display text-4xl md:text-5xl">Share your feedback</h1>
             <p>Help us create a more supportive and welcoming community. Your feedback helps shape the future of the Moriah Project.</p>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm leading-relaxed text-foreground/90">
                 Your feedback is private and is not published to the community. This form is not monitored for urgent support.
             </p>
             <form onSubmit={onSubmit} onChange={() => { setSent(false); setError(""); }}>
-                <fieldset disabled={pending} className="min-w-0 space-y-5 rounded-xl border bg-card p-5 shadow-sm">
+                <fieldset disabled={pending} className="min-w-0 space-y-6 rounded-xl border border-border bg-card p-5 text-card-foreground shadow-sm sm:p-8">
                     <div className="space-y-2">
-                        <label htmlFor="category">Category (required)</label>
+                        <label className="block text-sm font-semibold" htmlFor="category">Category (required)</label>
                         <select required id="category" name="category" defaultValue=""
-                            className="block w-full rounded-md border bg-card p-2">
+                            className={`h-10 w-full rounded-md border bg-card px-3 text-card-foreground focus-visible:outline-none md:text-sm ${fieldStyle}`}>
                             <option value="" disabled>Choose a category</option>
                             {Object.entries(categories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                         </select>
                     </div>
                     <div className="space-y-2">
-                        <label htmlFor="message">Feedback message (required)</label>
-                        <Textarea required id="message" name="message" rows={6} aria-describedby="length" />
-                        <p id="length" className="text-sm text-muted-foreground">10 to 2,000 characters</p>
+                        <label className="block text-sm font-semibold" htmlFor="message">Feedback message (required)</label>
+                        <Textarea required id="message" name="message" rows={6}
+                            className={fieldStyle}
+                            aria-describedby="length" />
+                        <p id="length" className="text-sm text-card-foreground/80">10 to 2,000 characters</p>
                     </div>
                     <div className="space-y-2">
-                        <label htmlFor="email">Contact email (optional)</label>
-                        <Input type="email" id="email" name="email" autoComplete="email" />
+                        <label className="block text-sm font-semibold" htmlFor="email">Contact email (optional)</label>
+                        <Input type="email" id="email" name="email" autoComplete="email"
+                            className={fieldStyle} />
                     </div>
-                    <label className="flex items-start gap-3">
-                        <input type="checkbox" name="consent" id="consent" className="mt-1 size-4 shrink-0" />
+                    <label className="flex items-start gap-3 text-sm leading-6">
+                        <input type="checkbox" name="consent" id="consent" className="mt-1 size-4 shrink-0 accent-card-foreground focus-visible:outline-card-foreground focus-visible:outline-offset-2" />
                         The Moriah Project may contact me about this feedback at the email above.
                     </label>
-                    {error && <p role="alert" className="text-destructive">{error}</p>}
-                    <Button type="submit" disabled={pending}>{pending ? "Submitting…" : "Submit feedback"}</Button>
-                    <p role="status">{sent ? "Thank you for sharing your feedback." : pending ? "Sending feedback…" : ""}</p>
+                    {error && <p role="alert" className="border-l-4 border-card-foreground pl-3 text-sm font-semibold">{error}</p>}
+                    <Button type="submit" disabled={pending}
+                        className="bg-background text-foreground hover:bg-background/90 focus-visible:ring-card-foreground disabled:opacity-100">
+                        {pending ? "Submitting…" : "Submit feedback"}
+                    </Button>
+                    <p role="status" className="text-sm font-medium empty:sr-only">
+                        {sent ? "Thank you for sharing your feedback." : pending ? "Sending feedback…" : ""}
+                    </p>
                 </fieldset>
             </form>
         </div>
