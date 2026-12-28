@@ -1,7 +1,6 @@
 import * as Sentry from "@sentry/node";
 import express from "express";
 import cors from "cors";
-import rateLimit from "express-rate-limit";
 import helmet from "helmet";
 import authRoutes from "./routes/auth/";
 import me from "./routes/users";
@@ -9,6 +8,7 @@ import posts from "./routes/posts";
 import admin from "./routes/admin";
 import resource from "./routes/resource/";
 import chat from "./routes/chat";
+import comments from "./routes/comments";
 import feedback from "./routes/feedback";
 import { requestIdMiddleware } from "./middleware/requestId";
 import { isDatabaseReady } from "./db";
@@ -23,11 +23,6 @@ const allowedOrigins =  new Set([
   "https://www.themoriahproject.org",
   process.env.FRONTEND_URL,
 ].filter((origin): origin is string => Boolean(origin)));
-
-const postsLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 100
-});
 
 const app = express();
 
@@ -69,7 +64,8 @@ app.use("/api/auth", authRoutes);
 
 app.use("/api/users", me);
 
-app.use("/api/posts", postsLimiter, posts);
+app.use("/api/posts", posts);
+app.use("/api/comments", comments);
 
 app.use("/api/admin", admin);
 
