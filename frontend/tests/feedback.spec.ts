@@ -8,7 +8,7 @@ test("footer sends visitors to sign in for feedback", async ({ page }) => {
 
 test("profile feedback validates, preserves a failed draft and submits once", async ({ page }) => {
     await page.goto("/auth/login");
-    await page.getByPlaceholder("Email").fill(process.env.PLAYWRIGHT_TEST_EMAIL!);
+    await page.getByPlaceholder("Email").fill("e2e-feedback@moriahproject.org");
     await page.getByPlaceholder("Password").fill(process.env.PLAYWRIGHT_TEST_EMAIL_PASSWORD!);
     await page.getByRole("button", { name: "Log in" }).click();
     await page.getByRole("link", { name: "Share feedback" }).click();

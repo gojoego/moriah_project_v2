@@ -5,7 +5,7 @@ const test = base.extend<{ story: { url: string; token: string } }, { memberToke
     memberToken: [async ({ playwright }, provide) => {
         const request = await playwright.request.newContext();
         const login = await request.post(api + "/auth/login", { data: {
-            email: process.env.PLAYWRIGHT_TEST_EMAIL,
+            email: "e2e-comments@moriahproject.org",
             password: process.env.PLAYWRIGHT_TEST_EMAIL_PASSWORD,
         } });
         expect(login.status()).toBe(200);
