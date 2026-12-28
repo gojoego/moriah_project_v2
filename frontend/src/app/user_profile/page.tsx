@@ -146,7 +146,9 @@ export default function ProfilePage() {
                         </div>
 
                         <div className="flex flex-wrap items-center gap-4 sm:ml-auto">
-                            <Link className="underline underline-offset-4" href="/feedback">Share your feedback</Link>
+                            <Button asChild variant="outline">
+                                <Link href="/feedback">Share feedback</Link>
+                            </Button>
                             <LogoutButton />
                         </div>
                     </div>

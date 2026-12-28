@@ -4,7 +4,7 @@ Covers: backend/src/db/queries/admin.ts, backend/src/controllers/adminController
 
 ## Current view
 
-The profile feedback link is available to ordinary accounts. It grants no administrative access or review capability.
+The profile’s “Share feedback” link is available to ordinary accounts. It grants no administrative access or review capability.
 
 Successful administrative post deletions and actual role changes write a durable audit row in the same PostgreSQL statement. Rows contain only action, internal actor and target UUIDs, and time. The runtime role can insert the three supplied columns. It cannot read or rewrite the journal. There is no public audit endpoint. Hosted operators still need to decide retention and authorize restricted read access before operational use.
 

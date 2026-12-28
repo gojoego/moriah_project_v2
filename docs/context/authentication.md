@@ -4,7 +4,7 @@ Covers: docs/context/authentication.md, backend/src/utils/jwt.ts, backend/src/mi
 
 ## Current view
 
-The profile links to /feedback. The form checks the stored bearer against the displayed session before sending, and the API resolves the active account through authMiddleware.
+The “Share feedback” link beside Log Out opens /feedback. The form checks the stored bearer against the displayed session before sending, and the API resolves the active account through authMiddleware.
 
 Authentication and administration share the general IP limiter. Feedback uses the same settings with an independent counter.
 

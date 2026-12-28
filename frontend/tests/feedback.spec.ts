@@ -11,7 +11,7 @@ test("profile feedback validates, preserves a failed draft and submits once", as
     await page.getByPlaceholder("Email").fill(process.env.PLAYWRIGHT_TEST_EMAIL!);
     await page.getByPlaceholder("Password").fill(process.env.PLAYWRIGHT_TEST_EMAIL_PASSWORD!);
     await page.getByRole("button", { name: "Log in" }).click();
-    await page.getByRole("link", { name: "Share your feedback" }).click();
+    await page.getByRole("link", { name: "Share feedback" }).click();
     await page.setViewportSize({ width: 375, height: 812 });
     const message = page.getByLabel("Feedback message");
     const submit = page.getByRole("button", { name: "Submit feedback" });
