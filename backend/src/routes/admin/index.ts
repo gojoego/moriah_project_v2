@@ -13,11 +13,20 @@ import { rateLimiter } from "../../middleware/rateLimit";
 import { authMiddleware } from "../../middleware/auth";
 import { requireRole } from "../../middleware/authorize";
 
+import {
+    getSignupAccess, changeRegistrationMode, approveSignupEmail, removeSignupEmail,
+} from "../../controllers/registrationController";
+
 const router = Router();
 
 router.use(rateLimiter);
 router.use(authMiddleware);
 router.use(requireRole("admin"));
+
+router.get("/signup-access", getSignupAccess);
+router.patch("/signup-access", changeRegistrationMode);
+router.post("/signup-access/emails", approveSignupEmail);
+router.delete("/signup-access/emails/:id", removeSignupEmail);
 
 router.patch("/comments/:commentId/status", moderateCommentController);
 

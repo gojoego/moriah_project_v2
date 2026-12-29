@@ -11,7 +11,7 @@ A push to main affecting backend files or the Fly deployment workflow triggers t
 | System | Configuration |
 | --- | --- |
 | Fly backend startup | DATABASE_URL with no URI options or fragments, DATABASE_CA_CERT with the verified Supavisor endpoint's literal PEM CA, and JWT_SECRET. Fly sets NODE_ENV=production and PORT=4000. E2E must be off. |
-| Backend feature configuration | FRONTEND_URL is the primary web origin and required for recovery links. RESEND_API_KEY and RESEND_FROM_EMAIL are needed for password recovery. BETA_ALLOWED_EMAILS enables invited signups and an empty list keeps new signups closed. SENTRY_DSN is optional monitoring. |
+| Backend feature configuration | FRONTEND_URL is the primary web origin and required for recovery links. RESEND_API_KEY and RESEND_FROM_EMAIL are needed for password recovery. Registration uses database settings. Follow the [staged transfer and rollback](signup-access.md#production-rollout) before retiring the legacy secret. SENTRY_DSN is optional monitoring. |
 | Vercel frontend build/runtime | NEXT_PUBLIC_API_BASE_URL is the required HTTPS backend origin. NEXT_PUBLIC_SENTRY_DSN is optional public browser monitoring configuration. SENTRY_AUTH_TOKEN is a build-only secret used for source-map uploads when configured. Next.js supplies NODE_ENV and NEXT_RUNTIME. |
 | Deployment job | FLY_API_TOKEN is a GitHub Actions secret scoped to the intended Fly app. The Fly token belongs only in trusted deployment steps. |
 

@@ -49,11 +49,6 @@ export default defineConfig({
                 RESEND_BASE_URL: 'http://127.0.0.1:45991',
                 RESEND_API_KEY: 'synthetic-only',
                 RESEND_FROM_EMAIL: 'e2e@example.invalid',
-                BETA_ALLOWED_EMAILS: [
-                    'e2e-signup-chromium@moriahproject.org',
-                    'e2e-signup-firefox@moriahproject.org',
-                    'e2e-signup-webkit@moriahproject.org',
-                ].join(','),
             },
             reuseExistingServer: false,
         },

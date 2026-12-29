@@ -4,6 +4,8 @@ Covers: backend/src/db/index.ts, backend/src/app.ts, backend/fly.toml, backend/s
 
 ## Current view
 
+The [signup access migration](signup-access.md) adds two RLS-protected tables and expands the audit action constraint. Apply it before the new API. Use the owner connection for the initial transfer and the restricted role for runtime requests.
+
 The comments frontend uses only the Express API and the existing schema. See the comments section in the architecture guide for deployment order.
 
 The comments table uses RLS and grants moriah_app SELECT, DELETE, INSERT on post_id/author_id/content and UPDATE only on status. The audit action migration preserves the existing insert-only audit grants. See [Comments](comments.md).

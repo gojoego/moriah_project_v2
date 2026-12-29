@@ -13,7 +13,6 @@ import { signToken } from "../utils/jwt";
 import { SignupInput } from "../schemas/auth";
 import { sendPasswordResetEmail, sendSignupCodeEmail } from "../services/email";
 import { CURRENT_TERMS_VERSION } from "../constants/legal";
-import { isBetaEmailAllowed } from "../utils/betaAllowList";
 
 function isUniqueViolation(error: unknown): boolean {
     return (
@@ -31,8 +30,6 @@ function hashSignupCode(code: string) {
 export async function requestSignupCode(email: string) {
     const responseFloor = delay(300);
     try {
-        if (!isBetaEmailAllowed(email) || await getUserByEmail(email)) return;
-
         const code = crypto.randomBytes(16).toString("hex");
         if (await storeSignupChallenge(email, hashSignupCode(code))) {
             try {
@@ -54,12 +51,6 @@ export async function signupService({
     displayName,
     verificationCode,
 }: SignupInput) {
-    if (!isBetaEmailAllowed(email)) {
-        return {
-            status: "invite_only" as const,
-        };
-    }
-
     if (!verificationCode) return { status: "invalid_verification" as const };
 
     try {

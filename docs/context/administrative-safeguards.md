@@ -4,6 +4,8 @@ Covers: backend/src/db/queries/admin.ts, backend/src/controllers/adminController
 
 ## Current view
 
+[Signup access](signup-access.md) uses the existing admin middleware and an additional transaction-scoped role and session check. Registration changes and their audit records commit together. Only administrators can read approval addresses.
+
 PATCH /api/admin/comments/:commentId/status rechecks the active admin in SQL. Only changes record comment_hidden or comment_published with actor and comment UUIDs in the same statement. Repeating a status creates no event.
 
 The profile’s “Share feedback” link is available to ordinary accounts. It grants no administrative access or review capability.

@@ -35,3 +35,16 @@ VALUES
         'user'
     )
 ON CONFLICT DO NOTHING;
+
+-- A separate synthetic administrator keeps the member fixtures unprivileged.
+INSERT INTO public.users (id, display_name, email, password, role)
+SELECT '55555555-5555-4555-8555-555555555555', 'Signup Administrator',
+       'e2e-signup-admin@example.invalid', password, 'admin'
+FROM public.users WHERE email = 'e2e-login@moriahproject.org'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public.signup_allowlist (email) VALUES
+    ('e2e-signup-chromium@moriahproject.org'),
+    ('e2e-signup-firefox@moriahproject.org'),
+    ('e2e-signup-webkit@moriahproject.org')
+ON CONFLICT DO NOTHING;

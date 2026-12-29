@@ -19,6 +19,10 @@ export default function SideBar() {
                     label="Posts"
                     href="/admin/posts"
                 />              
+                <NavItem
+                    label="Signup Access"
+                    href="/admin/signup-access"
+                />
             </nav>
         </aside>
     )
