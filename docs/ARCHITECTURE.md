@@ -63,7 +63,7 @@ Database access is managed by the backend. Privileged database credentials must 
 
 ### Transactional Email
 
-Resend provides transactional email delivery, including mailbox challenges for invite-only registration and password recovery.
+Resend provides transactional email delivery, including mailbox challenges for registration and password recovery.
 
 ## 3. System Diagram
 
@@ -85,7 +85,18 @@ flowchart TD
 
 The application uses JWT-based authentication.
 
-Invite-only signup requires mailbox verification and legal acceptance. Login and verified signup issue database-backed bearer sessions. Protected requests check the current account, role and session version. Logout revokes the account session version before clearing browser state and returning to login. See [Authentication](context/authentication.md) for the browser storage trade-off and rollback requirements.
+Signup requires mailbox verification and legal acceptance. Login and verified signup issue database-backed bearer sessions. Protected requests check the current account, role and session version. Logout revokes the account session version before clearing browser state and returning to login. See [Authentication](context/authentication.md) for the browser storage trade-off and rollback requirements.
+
+Registration is database-backed and defaults to invite only. The public code endpoint always returns 202 for valid email syntax, subject to rate limits. Ineligible final submissions return the same error as invalid proof. [Signup access](context/signup-access.md) describes concurrency, deployment and rollback.
+
+| Admin API | Behavior |
+| --- | --- |
+| GET `/api/admin/signup-access?offset=0` | Current mode, up to 25 approved entries with ID and email ordered by email, and `hasMore`. |
+| PATCH `/api/admin/signup-access` | Set `mode` to `open`, `invite_only` or `closed`. Returns 204. |
+| POST `/api/admin/signup-access/emails` | Approve a normalized `email`. Returns 201 or 409 for an existing approval. |
+| DELETE `/api/admin/signup-access/emails/:id` | Remove by approval UUID. Returns 204 or 404. |
+
+The routes require a current administrator and return no-store responses. The admin page is at `/admin/signup-access`. Approved addresses stay out of public endpoints, URLs and audit records.
 
 Authentication responsibilities include:
 

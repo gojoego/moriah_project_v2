@@ -49,3 +49,37 @@ test("admin can retry loading signup access and confirm or cancel a mode change 
     await expect(page.getByText(/Please sign in again/)).toBeVisible();
     await expect(page.getByRole("radio")).toHaveCount(0);
 });
+
+test("an administrator adds, reloads and removes an approval without exposing the list to members", async ({ page, browserName }) => {
+    await page.goto("/auth/login");
+    await page.getByPlaceholder("Email").fill("e2e-signup-admin@example.invalid");
+    await page.getByPlaceholder("Password").fill(process.env.PLAYWRIGHT_TEST_EMAIL_PASSWORD!);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL("/user_profile");
+    await page.goto("/admin");
+    await page.getByRole("link", { name: "Signup Access" }).click();
+    const email = `approval-${browserName}@example.invalid`;
+    const input = page.getByRole("textbox", { name: "Email address", exact: true });
+    await input.fill(email.toUpperCase());
+    const add = page.getByRole("button", { name: "Approve email" });
+    await add.click();
+    await expect(page.getByText("Email approved.")).toBeVisible();
+    await page.reload();
+    const entry = page.getByText(email, { exact: true });
+    await expect(entry).toBeVisible();
+    await input.fill(email);
+    await add.click();
+    await expect(page.getByText("That email is already approved.")).toBeVisible();
+    await page.getByRole("button", { name: "Remove " + email }).click();
+    await expect(page.getByText("Approval removed.")).toBeVisible();
+    await expect(entry).toHaveCount(0);
+    await page.evaluate(() => localStorage.removeItem("moriah-token"));
+    await page.goto("/auth/login");
+    await page.getByPlaceholder("Email").fill(process.env.PLAYWRIGHT_TEST_EMAIL!);
+    await page.getByPlaceholder("Password").fill(process.env.PLAYWRIGHT_TEST_EMAIL_PASSWORD!);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await expect(page).toHaveURL("/user_profile");
+    await page.goto("/admin/signup-access");
+    await expect(page).toHaveURL("/");
+    await expect(page.getByText("Approved emails")).toHaveCount(0);
+});

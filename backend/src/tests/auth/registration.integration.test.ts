@@ -1,9 +1,10 @@
+import { createHash } from "node:crypto";
 import { signToken } from "../../utils/jwt";
 import { Client } from "pg";
 import request from "supertest";
 import app from "../../app";
 import { pool } from "../../db";
-import { sendSignupCodeEmail } from "../../services/email";
+import { sendPasswordResetEmail, sendSignupCodeEmail } from "../../services/email";
 
 jest.mock("../../services/email", () => ({ sendSignupCodeEmail: jest.fn(), sendPasswordResetEmail: jest.fn() }));
 jest.mock("../../db", () => {
@@ -117,22 +118,89 @@ integration("Registration under moriah_app on disposable PostgreSQL", () => {
         await request(app).get("/api/users/me").set("Authorization", "Bearer " + login.body.token).expect(200);
     });
 
+    it.each(["open", "invite_only", "closed"])("keeps password recovery and login available in %s", async mode => {
+        const env = jest.replaceProperty(process, "env", { ...process.env, FRONTEND_URL: "http://localhost:3000" });
+        try {
+            await db.query("UPDATE registration_settings SET mode='open'");
+            await issue();
+            const signup = await redeem(mail.mock.calls[0][1]).expect(201);
+            await db.query("UPDATE registration_settings SET mode=$1", [mode]);
+            await request(app).get("/api/users/me").set("Authorization", "Bearer " + signup.body.token).expect(200);
+            await request(app).post("/api/auth/forgot-password").send({ email }).expect(200);
+            const url = new URL(jest.mocked(sendPasswordResetEmail).mock.calls[0][1]);
+            const token = new URLSearchParams(url.hash.slice(1)).get("token");
+            const replacement = "Replacement123!";
+            await request(app).post("/api/auth/reset-password").send({ token, password: replacement }).expect(200);
+            await request(app).get("/api/users/me").set("Authorization", "Bearer " + signup.body.token).expect(401);
+            await request(app).post("/api/auth/login").send({ email, password: replacement }).expect(200);
+        } finally {
+            env.restore();
+        }
+    });
+
+    it("refuses valid outstanding proof when policy denies it or the settings row is missing", async () => {
+        const code = "a".repeat(32);
+        const hash = createHash("sha256").update(code).digest("hex");
+        await db.query("INSERT INTO signup_email_challenges VALUES ($1,$2,now()+interval '1 hour')", [email, hash]);
+        await redeem(code).expect(400);
+        expect((await db.query("SELECT 1 FROM users WHERE email=$1", [email])).rowCount).toBe(0);
+        const settings = await db.query("DELETE FROM registration_settings RETURNING id");
+        try {
+            await issue();
+            expect(mail).not.toHaveBeenCalled();
+            await redeem(code).expect(500);
+            expect((await db.query("SELECT 1 FROM users WHERE email=$1", [email])).rowCount).toBe(0);
+        } finally {
+            await db.query("INSERT INTO registration_settings(id) VALUES ($1)", [settings.rows[0].id]);
+        }
+    });
+
+    it("bounds the private email list and exposes the next page to administrators", async () => {
+        await db.query(`INSERT INTO signup_allowlist(email)
+            SELECT 'member-' || i || '@example.invalid' FROM generate_series(1, 26) i`);
+        const first = await request(app).get(path).set("Authorization", admin).expect(200);
+        const last = await request(app).get(path + "?offset=25").set("Authorization", admin).expect(200);
+        expect(first.body.emails).toHaveLength(25);
+        expect(first.body.hasMore).toBe(true);
+        expect(last.body.emails).toHaveLength(1);
+        expect(last.body.hasMore).toBe(false);
+        expect(first.body.emails).not.toContainEqual(last.body.emails[0]);
+    });
+
+    it("does not issue a challenge when a concurrent invitation removal wins", async () => {
+        await db.query("INSERT INTO signup_allowlist(email) VALUES ($1)", [email]);
+        await db.query("BEGIN; DELETE FROM signup_allowlist");
+        const pending = issue().then(response => response.status);
+        try {
+            await waitForBlockedRequest();
+            await db.query("COMMIT");
+            expect(await pending).toBe(202);
+            expect(mail).not.toHaveBeenCalled();
+            expect((await db.query("SELECT 1 FROM signup_email_challenges")).rowCount).toBe(0);
+        } finally {
+            await db.query("ROLLBACK");
+        }
+    });
+
+    async function waitForBlockedRequest() {
+        for (let i = 0; i < 150; i++) {
+            const result = await db.query(`SELECT 1 FROM pg_stat_activity
+                WHERE application_name='registration-test' AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`);
+            if (result.rows.length) return;
+            await db.query("SELECT pg_stat_clear_snapshot(), pg_sleep(0.01)");
+        }
+        throw new Error("Request did not wait for the policy lock");
+    }
+
     it("waits for a concurrent policy change and rejects a previously eligible redemption", async () => {
         await db.query("UPDATE registration_settings SET mode='open'");
         await issue();
         await db.query("BEGIN; UPDATE registration_settings SET mode='closed'");
         const pending = redeem(mail.mock.calls[0][1]).then(response => response.status);
         try {
-            let blocked = false;
-            for (let i = 0; i < 120 && !blocked; i++) {
-                const result = await db.query(`SELECT 1 FROM pg_stat_activity
-                    WHERE application_name='registration-test' AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`);
-                blocked = result.rows.length > 0;
-                if (!blocked) await db.query("SELECT pg_stat_clear_snapshot(), pg_sleep(0.01)");
-            }
+            await waitForBlockedRequest();
             await db.query("COMMIT");
             expect(await pending).toBe(400);
-            expect(blocked).toBe(true);
             await db.query("UPDATE registration_settings SET mode='open'");
             await redeem(mail.mock.calls[0][1]).expect(400);
         } finally {
