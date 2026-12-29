@@ -18,7 +18,6 @@ Engineering decisions should prioritize user trust, privacy, accessibility, reli
 - CI/CD: GitHub Actions
 - Observability: Sentry
 - Email: Resend
-- Development workflow: CYC
 
 Verify current versions and implementation details against the repository. Do not assume documentation is always current.
 
@@ -33,13 +32,13 @@ Consult relevant documentation before making changes:
 - `LICENSE` — Ownership and licensing
 - `docs/context/` — Project context, implementation decisions, and verification requirements
 
-Read only documentation relevant to the current task and required CYC context owners.
+Read only documentation relevant to the current task and the affected components.
 
 Do not implement roadmap items unless explicitly requested.
 
 When documentation conflicts with the implementation, verify the relevant source code and report the discrepancy.
 
-Update documentation when the requested change affects documented behavior, architecture, requirements, or operational procedures, or when required by CYC.
+Update documentation when the requested change affects documented behavior, architecture, requirements, or operational procedures.
 
 ## Development Priorities
 
@@ -137,11 +136,9 @@ Development time, AI usage, infrastructure costs, and maintenance effort are lim
 - Respect existing hosting and service budget constraints.
 - Avoid unnecessary external API calls, background jobs, and infrastructure complexity.
 
-## CYC Workflow
+## Development Workflow
 
-Use the installed CYC workflow to support structured development, context management, and evidence-based verification.
-
-CYC should support feature delivery without unnecessarily expanding the requested scope.
+Define the intended outcome, inspect the affected code, and verify the change with the repository’s tests and tools. Keep the effort proportional to the risk.
 
 ### Risk-Based Development
 
@@ -176,11 +173,11 @@ Examples: authentication, authorization, database migrations, sensitive data han
 
 For mixed-risk tasks, apply higher-assurance verification to affected high-risk components rather than expanding unrelated portions of the task.
 
-These classifications guide scope and verification effort. They do not override mandatory CYC requirements.
+Required repository checks and CI gates apply at every risk level.
 
 ### Context Management
 
-- Identify applicable context owners before finalizing the CYC context plan.
+- Use `docs/context/INDEX.md` to identify relevant component records.
 - Include the shared Verification document when applicable.
 - Maintain required project context records.
 - Capture relevant baseline evidence before implementing fixes.
@@ -189,10 +186,10 @@ These classifications guide scope and verification effort. They do not override 
 
 ### Workflow Integrity
 
-- Follow required CYC stages and verification gates.
+- Run `npm run typecheck:isolated`, `npm run lint`, `npm test`, and `npm run build:isolated` from the repository root for final verification. See `docs/context/verification.md` for prerequisites and additional checks.
 - Do not fabricate verification evidence.
 - Do not bypass required checks.
-- Do not modify CYC configuration, hooks, methods, or engine behavior without explicit approval.
+- For bug fixes, demonstrate the failing behavior before the fix and verify the regression test passes afterward. Report any limits on reproduction.
 - Do not repeatedly restart workflows or rerun unchanged verification without a specific reason.
 - Report workflow blockers and distinguish completed work from unverified work.
 
@@ -328,7 +325,7 @@ Verify findings against the implementation before making changes. Document meani
 - Document important architectural decisions and their rationale.
 - Explain non-obvious implementation tradeoffs.
 - Avoid duplicating information across multiple documents unnecessarily.
-- Update relevant CYC context records.
+- Update relevant project context records.
 - When requested, explain implementation details in a way that supports the developer's learning.
 - Distinguish existing behavior, newly implemented behavior, assumptions, and proposed improvements.
 
@@ -339,7 +336,7 @@ A task is complete when:
 - The requested acceptance criteria are satisfied.
 - Relevant automated tests and required verification checks pass.
 - Applicable security, privacy, accessibility, and data integrity requirements are satisfied.
-- Necessary documentation and CYC context records are updated.
+- Necessary documentation and project context records are updated.
 - Changes are focused, maintainable, and reviewable.
 - Remaining limitations, blockers, and deployment requirements are documented.
 
