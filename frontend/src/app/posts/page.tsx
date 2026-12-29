@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { PostList } from "@/components/posts/PostList";
+import { StoryBatch } from "@/components/posts/StoryBatch";
+import { useCommentSession } from "@/components/comments/CommentsSection";
 import type { PublicPostListItem } from "@/types/post";
 import { fetchOwnedPostIds, fetchPosts, publicPostPageSize } from "@/lib/api/posts";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -9,7 +10,8 @@ import Link from "next/link";
 import { getToken } from "@/lib/auth";
 
 export default function PostsPage() {
-    const [posts, setPosts] = useState<PublicPostListItem[]>([]);
+    const [pages, setPages] = useState<PublicPostListItem[][]>([]);
+    const session = useCommentSession();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [ownedPostIds, setOwnedPostIds] = useState<ReadonlySet<string>>(new Set());
@@ -25,7 +27,7 @@ export default function PostsPage() {
         try {
             const token = getToken();
             const posts = await fetchPosts();
-            setPosts(posts);
+            setPages([posts]);
             setHasMore(posts.length === publicPostPageSize);
 
             try {
@@ -46,11 +48,16 @@ export default function PostsPage() {
     }, []);
 
     useEffect(() => {
-        void loadPosts();
+        // Skip discarded mounts before they can start a second feed and preview load.
+        let cancelled = false;
+        queueMicrotask(() => {
+            if (!cancelled) void loadPosts();
+        });
+        return () => { cancelled = true; };
     }, [loadPosts]);
 
     async function loadMore() {
-        const lastPost = posts.at(-1);
+        const lastPost = pages.at(-1)?.at(-1);
 
         if (!lastPost || loadingMore) return;
 
@@ -64,7 +71,7 @@ export default function PostsPage() {
                 created_at: lastPost.cursor_created_at
             });
 
-            setPosts(previous => [...previous, ...next]);
+            if (next.length) setPages(previous => [...previous, next]);
             setHasMore(next.length === publicPostPageSize);
             try {
                 const owned = await fetchOwnedPostIds(next.map(post => post.id), token);
@@ -118,10 +125,13 @@ export default function PostsPage() {
             </header>
 
 
-            <PostList 
-                posts={posts}
-                ownedPostIds={getToken() === ownershipToken ? ownedPostIds : undefined}
-            />
+            <div className="space-y-6">
+                {pages.map(posts => (
+                    <StoryBatch key={posts[0]?.id + ":" + session.revision}
+                        posts={posts} session={session}
+                        ownedPostIds={getToken() === ownershipToken ? ownedPostIds : undefined} />
+                ))}
+            </div>
             {hasMore && (
                 <button className="mt-6 rounded border px-4 py-2" type="button" disabled={loadingMore} onClick={loadMore}>
                     {loadingMore ? "Loading stories…" : "Load more stories"}

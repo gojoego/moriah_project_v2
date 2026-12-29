@@ -251,3 +251,63 @@ test("a late 401 does not revalidate a replacement bearer", async ({ page, story
     expect(await page.evaluate(() => localStorage.getItem("moriah-token"))).toBe("replacement");
     expect(refreshes).toBe(0);
 });
+
+async function mockStories(page: Page, ids: string[]) {
+    await page.route("**/api/posts?*", route => route.fulfill({ json: ids.map((id, i) => ({
+        id, deceased_name: "Story " + (i + 1), author_name: "A writer", content: "A shared memory",
+        status: "published", cursor_created_at: rows[i].created_at,
+    })) }));
+}
+
+test("inline previews batch stories and expand only the selected thread for a visitor", async ({ page }) => {
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    await mockStories(page, ids);
+    const batches: string[][] = [];
+    await page.route("**/api/comments/previews", route => {
+        batches.push(route.request().postDataJSON().postIds);
+        return route.fulfill({ json: {
+            [ids[0]]: { comments: rows.slice(0, 2), hasMore: true },
+            [ids[1]]: { comments: [rows[3]], hasMore: false },
+        } });
+    });
+    const reads: string[] = [];
+    await page.route("**/api/posts/*/comments?*", route => {
+        const url = new URL(route.request().url());
+        reads.push(url.pathname);
+        expect(url.searchParams.get("after")).toBe(rows[1].id);
+        expect(url.searchParams.get("afterCreatedAt")).toBe(rows[1].created_at);
+        return route.fulfill({ json: [rows[2]] });
+    });
+    await page.goto("/posts");
+    const thread = page.getByRole("region", { name: "Comments on Story 1" });
+    await expect(thread.getByRole("article")).toHaveCount(2);
+    await expect(page.getByText("Memory 4")).toBeVisible();
+    expect(batches).toEqual([ids]);
+    expect(reads).toEqual([]);
+    await expect(thread.getByRole("link", { name: /Add a comment/ })).toHaveAttribute("href", "/auth/login");
+    await expect(thread.getByRole("textbox")).toHaveCount(0);
+    await thread.getByRole("button", { name: "View more comments" }).click();
+    await expect(thread.getByText("Memory 3")).toBeVisible();
+    expect(reads).toEqual([`/api/posts/${ids[0]}/comments`]);
+    await expect(page.getByRole("link", { name: "Read story about Story 1" })).toHaveAttribute("href", "/posts/" + ids[0]);
+    await expect(page).toHaveURL("/posts");
+});
+
+test("inline member posts and deletes a comment without leaving Stories", async ({ page, story }) => {
+    await signedIn(page, story.token);
+    await mockStories(page, [story.url.split("/").pop()!]);
+    await page.goto("/posts");
+    const thread = page.getByRole("region", { name: "Comments on Story 1" });
+    await thread.getByRole("button", { name: "Add a comment" }).click();
+    const field = thread.getByRole("textbox", { name: "Your comment" });
+    await expect(field).toBeFocused();
+    await field.fill("A kind memory");
+    await thread.getByRole("button", { name: "Post comment" }).click();
+    await expect(thread.getByText("A kind memory")).toBeVisible();
+    await page.reload();
+    await thread.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(thread.getByText("Comment deleted.")).toBeFocused();
+    await expect(thread.getByRole("article")).toHaveCount(0);
+    await expect(page).toHaveURL("/posts");
+});

@@ -4,11 +4,13 @@ import type { PublicPost } from "@/types/post";
 interface Props {
 	post: PublicPost;
 	isOwner?: boolean;
+	children?: React.ReactNode;
 }
 
 export function PostCard({ 
 	post,
 	isOwner = false,
+	children,
 }: Props) {
 	return (
 		<article
@@ -79,6 +81,8 @@ export function PostCard({
 			>
 				By {post.author_name}
 			</p>
+
+			{children}
 
 			{isOwner && (
 				<div className="mt-5 border-t border-border pt-4">
