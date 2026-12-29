@@ -5,4 +5,9 @@ export interface PublicComment {
     created_at: string;
 }
 
+export interface CommentPreview {
+    comments: PublicComment[];
+    hasMore: boolean;
+}
+
 export type CommentCursor = Pick<PublicComment, "id" | "created_at">;

@@ -11,7 +11,7 @@ import { ApiError } from "@/lib/api/client";
 import {
     commentPageSize, createComment, deleteComment, fetchComments, fetchOwnedCommentIds, hideComment,
 } from "@/lib/api/comments";
-import type { CommentCursor, PublicComment } from "@/types/comment";
+import type { CommentCursor, CommentPreview, PublicComment } from "@/types/comment";
 import { CommentForm } from "./CommentForm";
 import { CommentItem } from "./CommentItem";
 
@@ -24,7 +24,7 @@ function subscribeSession(update: () => void) {
     };
 }
 
-export function CommentsSection({ postId }: { postId: string }) {
+export function useCommentSession() {
     const { user, sessionToken, isLoading } = useAuth();
     const stored = useSyncExternalStore(subscribeSession, getToken, () => null);
     const token = user && stored === sessionToken ? sessionToken : null;
@@ -35,14 +35,18 @@ export function CommentsSection({ postId }: { postId: string }) {
         setSession({ token, revision: session.revision + 1 });
     }
 
+    return { token, revision: session.revision, admin: !!token && user?.role === "admin", isLoading };
+}
+
+export function CommentsSection({ postId }: { postId: string }) {
+    const { token, revision, admin, isLoading } = useCommentSession();
     return (
         <section aria-labelledby="comments-title">
             <Card className="px-5 py-6 sm:p-8">
                 <h2 id="comments-title" className="font-display text-3xl font-semibold">Comments</h2>
                 <p className="mb-6 mt-1 leading-relaxed">Share a kind word, a memory, or a message of support.</p>
                 {isLoading ? <p role="status">Loading comments…</p> : (
-                    <Thread key={postId + ":" + session.revision} postId={postId} token={token}
-                        admin={!!token && user?.role === "admin"} />
+                    <CommentThread key={postId + ":" + revision} postId={postId} token={token} admin={admin} />
                 )}
             </Card>
         </section>
@@ -53,23 +57,29 @@ interface ThreadProps {
     postId: string;
     token: string | null;
     admin: boolean;
+    preview?: CommentPreview & { owned: ReadonlySet<string>; ownershipError: boolean };
 }
 
-function Thread({ postId, token, admin }: ThreadProps) {
+export function CommentThread({ postId, token, admin, preview }: ThreadProps) {
     const { refreshUser } = useAuth();
-    const [comments, setComments] = useState<PublicComment[]>([]);
-    const [cursor, setCursor] = useState<CommentCursor>();
-    const [pageRequest, setPageRequest] = useState<{ after?: CommentCursor }>({});
-    const [loading, setLoading] = useState(true);
+    const [comments, setComments] = useState<PublicComment[]>(preview?.comments ?? []);
+    const [cursor, setCursor] = useState<CommentCursor | undefined>(
+        preview?.hasMore ? preview.comments.at(-1) : undefined
+    );
+    const [pageRequest, setPageRequest] = useState<{ after?: CommentCursor } | null>(preview ? null : {});
+    const [loading, setLoading] = useState(!preview);
+    const [composing, setComposing] = useState(false);
     const [loadError, setLoadError] = useState(false);
-    const [owned, setOwned] = useState<Set<string>>(new Set());
-    const [ownershipError, setOwnershipError] = useState(false);
+    const [owned, setOwned] = useState<ReadonlySet<string>>(() => preview?.owned ?? new Set());
+    const [ownershipError, setOwnershipError] = useState(preview?.ownershipError ?? false);
+    const checkedPreviewIds = useRef(preview?.comments.map(comment => comment.id));
     const [pending, setPending] = useState<"post" | "delete" | "hide">();
     const [status, setStatus] = useState("");
     const [expired, setExpired] = useState(false);
     const announcement = useRef<HTMLParagraphElement>(null);
 
     useEffect(() => {
+        if (!pageRequest) return;
         const controller = new AbortController();
         fetchComments(postId, pageRequest.after, controller.signal).then(page => {
             if (controller.signal.aborted) return;
@@ -105,7 +115,7 @@ function Thread({ postId, token, admin }: ThreadProps) {
 
     useEffect(() => {
         if (!token || expired || !comments.length) return;
-        ownership.current ??= { requested: new Set(), controller: new AbortController() };
+        ownership.current ??= { requested: new Set(checkedPreviewIds.current), controller: new AbortController() };
         const { requested, controller } = ownership.current;
         const unchecked = comments.map(c => c.id).filter(id => !requested.has(id));
         if (!unchecked.length) return;
@@ -141,6 +151,8 @@ function Thread({ postId, token, admin }: ThreadProps) {
             if (getToken() !== token) throw new ApiError("Session changed", 401);
             ownership.current?.controller.abort();
             ownership.current = null;
+            checkedPreviewIds.current = undefined;
+            if (created) setComposing(false);
             setOwned(new Set());
             setOwnershipError(false);
             setComments(previous => created ? [...previous, created] : previous.filter(c => c.id !== value));
@@ -163,11 +175,24 @@ function Thread({ postId, token, admin }: ThreadProps) {
     const disabled = loading || !!pending;
     return (
         <>
-            {token && (
-                <CommentForm disabled={disabled || expired || (loadError && !pageRequest.after)} pending={pending === "post"}
+            {preview && (
+                <div className="flex items-center justify-between gap-2">
+                    <span>{comments.length}{cursor && "+"} {comments.length === 1 && !cursor ? "comment" : "comments"}</span>
+                    {token && !expired ? (
+                        <Button variant="ghost" aria-expanded={composing} disabled={!!pending}
+                            onClick={() => setComposing(!composing)}>
+                            {composing ? "Cancel" : "Add a comment"}
+                        </Button>
+                    ) : (
+                        <Link href={ROUTES.LOGIN} aria-label="Add a comment (sign in)">Add a comment</Link>
+                    )}
+                </div>
+            )}
+            {token && (!preview || (composing && !expired)) && (
+                <CommentForm inline={!!preview} disabled={disabled || expired || (loadError && !pageRequest?.after)} pending={pending === "post"}
                     onPost={content => mutate("post", content)} />
             )}
-            {(!token || expired) && (
+            {!preview && (!token || expired) && (
                 <Link className="font-medium underline underline-offset-4" href={ROUTES.LOGIN}>
                     Sign in to share a comment
                 </Link>
@@ -185,7 +210,7 @@ function Thread({ postId, token, admin }: ThreadProps) {
                     ))}
                 </div>
             )}
-            {!comments.length && !loading && !loadError && <p className="mt-6">No comments yet.</p>}
+            {!preview && !comments.length && !loading && !loadError && <p className="mt-6">No comments yet.</p>}
             {loadError && <p role="alert" className="my-4">We couldn’t load comments.</p>}
             {(cursor || loadError) && (
                 <Button variant="outline" disabled={disabled} onClick={() => {
@@ -194,7 +219,7 @@ function Thread({ postId, token, admin }: ThreadProps) {
                     setPageRequest(loadError ? { ...pageRequest } : { after: cursor });
                     setLoadError(false);
                 }}>
-                    {loadError ? "Try again" : "Load more"}
+                    {loadError ? "Try again" : preview ? "View more comments" : "Load more"}
                 </Button>
             )}
         </>
