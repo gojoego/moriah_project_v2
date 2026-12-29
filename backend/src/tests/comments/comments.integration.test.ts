@@ -81,6 +81,13 @@ integration("Comments under moriah_app", () => {
             { id: second, author_name: "Reader", content: "second", created_at: timestamp },
         ]);
         await request(app).get(thread(post)).query({ offset: 2 }).expect(200, []);
+        await request(app).post("/api/comments/previews")
+            .send({ postIds: [draft, post, hidden, randomUUID()] }).expect(200, {
+                [post]: { comments: [
+                    { id: first, author_name: "Owner", content: "first", created_at: timestamp },
+                    { id: second, author_name: "Reader", content: "second", created_at: timestamp },
+                ], hasMore: false },
+            });
         await own([first, second, ...excluded]).expect(200, [second]);
         for (const id of excluded.slice(1)) {
             await request(app).delete("/api/comments/" + id).set("Authorization", authorToken).expect(404);
