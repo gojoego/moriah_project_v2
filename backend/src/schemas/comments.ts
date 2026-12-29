@@ -4,6 +4,9 @@ import { postIdParamsSchema } from "./posts";
 
 export const commentPostParams = z.object({ postId: postIdParamsSchema.shape.id });
 export const commentParams = z.object({ commentId: z.uuid() });
+export const commentPreviews = z.strictObject({
+    postIds: z.array(commentPostParams.shape.postId).min(1).max(20),
+});
 export const commentOwnership = z.strictObject({
     ids: z.array(commentParams.shape.commentId).min(1).max(50),
 });

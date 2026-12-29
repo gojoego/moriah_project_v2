@@ -7,6 +7,25 @@ import type { CommentPage, CommentStatus } from "../../schemas/comments";
 const publicFields = `c.id, u.display_name AS author_name, c.content,
     to_char(c.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at`;
 
+// One extra row per story tells the feed whether it can expand the thread.
+export const previewSize = 2;
+
+export async function listCommentPreviews(postIds: string[]) {
+    const result = await pool.query<PublicComment & { post_id: string }>(
+        `SELECT p.id AS post_id, page.* FROM posts p
+         CROSS JOIN LATERAL (
+             SELECT ${publicFields}
+             FROM comments c JOIN users u ON u.id = c.author_id
+             WHERE c.post_id = p.id AND c.status = 'published'
+             ORDER BY c.created_at, c.id LIMIT $2
+         ) page
+         WHERE p.id = ANY($1::uuid[]) AND p.status = 'published'
+         ORDER BY p.id, page.created_at, page.id`,
+        [postIds, previewSize + 1],
+    );
+    return result.rows;
+}
+
 export async function listComments(postId: string, page: CommentPage) {
     // A visible parent with an empty page yields a single null row. Missing parents yield none.
     const result = await pool.query<PublicComment | { id: null }>(

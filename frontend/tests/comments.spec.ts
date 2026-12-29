@@ -1,7 +1,23 @@
-import { expect, test as base, type Page } from "@playwright/test";
+import { expect, test as base, type APIRequestContext, type Page } from "@playwright/test";
 
 const api = "http://localhost:4000/api";
-const test = base.extend<{ story: { url: string; token: string } }, { memberToken: string }>({
+type Story = { url: string; token: string };
+
+async function withStory(request: APIRequestContext, memberToken: string, provide: (story: Story) => Promise<void>) {
+    const headers = { Authorization: `Bearer ${memberToken}` };
+    const post = await request.post(api + "/posts", { headers, data: {
+        deceased_name: "Synthetic remembrance", content: "A shared memory",
+    } });
+    expect(post.status()).toBe(201);
+    const { id } = await post.json();
+    try {
+        await provide({ url: "/posts/" + id, token: memberToken });
+    } finally {
+        await request.delete(api + "/posts/" + id, { headers });
+    }
+}
+
+const test = base.extend<{ writableStory: Story }, { memberToken: string; story: Story }>({
     memberToken: [async ({ playwright }, provide) => {
         const request = await playwright.request.newContext();
         const login = await request.post(api + "/auth/login", { data: {
@@ -13,18 +29,17 @@ const test = base.extend<{ story: { url: string; token: string } }, { memberToke
         await request.dispose();
         await provide(token);
     }, { scope: "worker" }],
-    story: async ({ request, memberToken }, provide) => {
-        const headers = { Authorization: `Bearer ${memberToken}` };
-        const post = await request.post(api + "/posts", { headers, data: {
-            deceased_name: "Synthetic remembrance", content: "A shared memory",
-        } });
-        expect(post.status()).toBe(201);
-        const { id } = await post.json();
+    // Only tests that mock thread reads and writes share a read-only parent.
+    story: [async ({ playwright, memberToken }, provide) => {
+        const request = await playwright.request.newContext();
         try {
-            await provide({ url: "/posts/" + id, token: memberToken });
+            await withStory(request, memberToken, provide);
         } finally {
-            await request.delete(api + "/posts/" + id, { headers });
+            await request.dispose();
         }
+    }, { scope: "worker" }],
+    writableStory: async ({ request, memberToken }, provide) => {
+        await withStory(request, memberToken, provide);
     },
 });
 
@@ -60,7 +75,7 @@ test("public comments preserve cursor precision and invite sign-in", async ({ pa
     await expect(thread.getByRole("textbox")).toHaveCount(0);
 });
 
-test("member validates, retries a draft, then cancels, retries and confirms deletion", async ({ page, story }) => {
+test("member validates, retries a draft, then cancels, retries and confirms deletion", async ({ page, writableStory: story }) => {
     await signedIn(page, story.token);
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(story.url);
@@ -250,4 +265,126 @@ test("a late 401 does not revalidate a replacement bearer", async ({ page, story
     await expect(thread.getByRole("link", { name: /sign in/i })).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("moriah-token"))).toBe("replacement");
     expect(refreshes).toBe(0);
+});
+
+async function mockStories(page: Page, ids: string[]) {
+    await page.route("**/api/posts?*", route => {
+        const before = new URL(route.request().url()).searchParams.get("before");
+        const start = ids.findIndex(id => id === before) + 1;
+        return route.fulfill({ json: ids.slice(start, start + 20).map((id, i) => ({
+            id, deceased_name: "Story " + (start + i + 1), author_name: "A writer", content: "A shared memory",
+            status: "published", cursor_created_at: rows[start + i].created_at,
+        })) });
+    });
+}
+
+test("inline previews batch stories and expand only the selected thread for a visitor", async ({ page }) => {
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    await mockStories(page, ids);
+    const batches: string[][] = [];
+    await page.route("**/api/comments/previews", route => {
+        batches.push(route.request().postDataJSON().postIds);
+        return route.fulfill({ json: {
+            [ids[0]]: { comments: rows.slice(0, 2), hasMore: true },
+            [ids[1]]: { comments: [rows[3]], hasMore: false },
+        } });
+    });
+    const reads: string[] = [];
+    await page.route("**/api/posts/*/comments?*", route => {
+        const url = new URL(route.request().url());
+        reads.push(url.pathname);
+        expect(url.searchParams.get("after")).toBe(rows[1].id);
+        expect(url.searchParams.get("afterCreatedAt")).toBe(rows[1].created_at);
+        return route.fulfill({ json: [rows[2]] });
+    });
+    await page.goto("/posts");
+    const thread = page.getByRole("region", { name: "Comments on Story 1" });
+    await expect(thread.getByRole("article")).toHaveCount(2);
+    await expect(page.getByText("Memory 4")).toBeVisible();
+    expect(batches).toEqual([ids]);
+    expect(reads).toEqual([]);
+    await expect(thread.getByRole("link", { name: /Add a comment/ })).toHaveAttribute("href", "/auth/login");
+    await expect(thread.getByRole("textbox")).toHaveCount(0);
+    await thread.getByRole("button", { name: "View more comments" }).click();
+    await expect(thread.getByText("Memory 3")).toBeVisible();
+    expect(reads).toEqual([`/api/posts/${ids[0]}/comments`]);
+    await expect(page.getByRole("link", { name: "Read story about Story 1" })).toHaveAttribute("href", "/posts/" + ids[0]);
+    await expect(page).toHaveURL("/posts");
+});
+
+test("inline member posts and deletes a comment without leaving Stories", async ({ page, writableStory: story }) => {
+    await signedIn(page, story.token);
+    await mockStories(page, [story.url.slice("/posts/".length)]);
+    await page.goto("/posts");
+    const thread = page.getByRole("region", { name: "Comments on Story 1" });
+    await thread.getByRole("button", { name: "Add a comment" }).click();
+    const field = thread.getByRole("textbox", { name: "Your comment" });
+    await expect(field).toBeFocused();
+    await field.fill("A kind memory");
+    await thread.getByRole("button", { name: "Post comment" }).click();
+    await expect(thread.getByText("A kind memory")).toBeVisible();
+    await page.reload();
+    await thread.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+    await expect(thread.getByText("Comment deleted.")).toBeFocused();
+    await expect(thread.getByRole("article")).toHaveCount(0);
+    await expect(page).toHaveURL("/posts");
+});
+
+test("inline ownership batches a full page, preserves drafts on pagination and resets on logout", async ({ page, memberToken }) => {
+    await signedIn(page, memberToken);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const ids = Array.from({ length: 21 }, () => crypto.randomUUID());
+    await mockStories(page, ids);
+    const previews: string[][] = [];
+    const lookups: string[][] = [];
+    await page.route("**/api/comments/previews", route => {
+        const postIds: string[] = route.request().postDataJSON().postIds;
+        previews.push(postIds);
+        return route.fulfill({ json: Object.fromEntries(postIds.map(id => {
+            const start = ids.indexOf(id) * 2;
+            return [id, { comments: rows.slice(start, start + 2), hasMore: false }];
+        })) });
+    });
+    await page.route("**/api/comments/me/ownership", route => {
+        const batch: string[] = route.request().postDataJSON().ids;
+        lookups.push(batch);
+        return route.fulfill({ json: batch.filter(id => id === rows[0].id) });
+    });
+    await page.goto("/posts");
+    const first = page.getByRole("region", { name: "Comments on Story 1", exact: true });
+    await expect(first.getByRole("button", { name: "Delete" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Delete", exact: true })).toHaveCount(1);
+    await first.getByRole("button", { name: "Add a comment" }).press("Enter");
+    const draft = first.getByRole("textbox", { name: "Your comment" });
+    await draft.fill("A draft for the first story");
+    const second = page.getByRole("region", { name: "Comments on Story 2", exact: true });
+    await second.getByRole("button", { name: "Add a comment" }).click();
+    await second.getByText("Your comment").click();
+    await expect(second.getByRole("textbox")).toBeFocused();
+    await page.getByRole("button", { name: "Load more stories" }).click();
+    await expect(page.getByText("Memory 42")).toBeVisible();
+    expect(previews).toEqual([ids.slice(0, 20), ids.slice(20)]);
+    expect(lookups).toEqual([rows.slice(0, 40), rows.slice(40, 42)].map(batch => batch.map(row => row.id)));
+    await expect(draft).toHaveValue("A draft for the first story");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+    await page.evaluate(() => {
+        localStorage.removeItem("moriah-token");
+        window.dispatchEvent(new Event("focus"));
+    });
+    await expect(first.getByRole("link", { name: /sign in/i })).toBeVisible();
+    await expect(first.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await expect(first.getByRole("textbox")).toHaveCount(0);
+});
+
+test("inline preview failure leaves story navigation available and can be retried", async ({ page }) => {
+    await mockStories(page, [crypto.randomUUID()]);
+    await page.route("**/api/comments/previews", route => route.fulfill({ json: {} }));
+    await page.route("**/api/comments/previews", route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await page.goto("/posts");
+    const thread = page.getByRole("region", { name: "Comments on Story 1" });
+    await expect(thread.getByRole("alert")).toContainText("couldn’t load comments");
+    await expect(page.getByRole("link", { name: "Read story about Story 1" })).toBeVisible();
+    await thread.getByRole("button", { name: "Try again" }).click();
+    await expect(thread.getByText("0 comments")).toBeVisible();
 });

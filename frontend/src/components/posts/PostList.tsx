@@ -4,6 +4,7 @@ import Link from "next/link";
 import { PostOwnerActions } from "./PostOwnerActions";
 interface PostListProps {
 	posts: (Post | PublicPost)[];
+	renderComments?: (post: PublicPost) => React.ReactNode;
 	ownedPostIds?: ReadonlySet<string>;
 	showOwnerActions?: boolean;
 	onDeletePost?:(postId: string) => void;
@@ -17,6 +18,7 @@ export function PostList({
 	onDeletePost, 
 	currentUserId,
 	ownedPostIds,
+	renderComments,
 }: PostListProps) {
 	if (posts.length === 0) {
     	return (
@@ -49,7 +51,7 @@ export function PostList({
   	}
 
   	return (
-		<div className="grid w-full gap-6">
+		<div className="grid w-full grid-cols-1 gap-6">
 			{posts.map((post) => (
 				<div key={post.id} className="space-y-3">
 					<PostCard 
@@ -57,7 +59,9 @@ export function PostList({
 						isOwner={ownedPostIds?.has(post.id) ?? (
 							"author_id" in post && Boolean(currentUserId) && post.author_id === currentUserId
 						)}
-					/>
+					>
+						{renderComments?.(post)}
+					</PostCard>
 
 					{showOwnerActions && (
 						<PostOwnerActions

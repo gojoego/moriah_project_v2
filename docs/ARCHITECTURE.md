@@ -246,6 +246,7 @@ To roll back, revert the frontend and API in that order and retain the table to 
 
 | Endpoint | Contract |
 | --- | --- |
+| POST `/api/comments/previews` | Public, no-store. Send `{ "postIds": [...] }` with 1–20 story UUIDs. Returns a map keyed by story ID with `{ comments, hasMore }`. Stories without visible comments and unavailable stories are omitted. |
 | GET `/api/posts/:postId/comments` | Public, no-store. Returns an array of published comments on a published post, oldest first. An empty page returns `[]`. |
 | POST `/api/posts/:postId/comments` | Bearer required. Send only `{ "content": "..." }` with 1–2,000 Unicode characters after trimming. Returns 201 with the published comment. |
 | POST `/api/comments/me/ownership` | Bearer required. Send `{ "ids": [...] }` with 1–50 comment UUIDs. Returns an array of visible IDs belonging to the current account. |
@@ -261,6 +262,14 @@ Creation has a separate per-IP budget of 100 attempts per 15 minutes per process
 Apply `20261228013427_create_comments_table.sql` then `20261228020000_allow_comment_audit_actions.sql` before deploying the API.
 The second migration permits two new audit actions without changing grants. Schedule for the table lock needed to validate the check.
 Roll back the API first. Keep the additive schema and audit history in place, since the previous constraint rejects recorded comment events.
+
+#### Inline comments on Stories
+
+Each feed page requests one public preview batch. A lateral query selects up to three published rows per published story in chronological order. The API returns the first two and uses the third to set `hasMore`. The count shows a lower bound while more pages may exist. Expanding a thread uses the existing cursor endpoint for that story.
+
+Signed-in readers make one ownership lookup for up to 40 preview IDs per batch. The thread shares creation, confirmation, deletion, moderation and session handling with the detail page. Loading more stories preserves open drafts. The home and profile lists keep their original cards.
+
+Deploy the preview endpoint before the Stories client. Roll back the client first. This change requires no new migration or configuration.
 
 #### Comments on the detail page
 

@@ -27,6 +27,31 @@ beforeEach(() => {
     jest.mocked(getSessionAccount).mockResolvedValue(account);
 });
 
+it("batches public previews, strips private fields and limits each story separately", async () => {
+    const other = randomUUID();
+    const second = { ...item, id: randomUUID() };
+    query.mockImplementation(() => ({ rows: [
+        { ...item, post_id: post, author_id: id, email: "private@example.invalid" },
+        { ...second, post_id: post }, { ...item, post_id: post, id: randomUUID() },
+        { ...item, post_id: other },
+    ] }));
+    await request(app).post("/api/comments/previews").send({ postIds: [post, other] })
+        .expect("Cache-Control", "no-store").expect(200, {
+            [post]: { comments: [item, second], hasMore: true },
+            [other]: { comments: [item], hasMore: false },
+        });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledWith(expect.any(String), [[post, other], 3]);
+});
+
+it("rejects invalid or oversized preview batches before SQL", async () => {
+    for (const body of [{}, { postIds: [] }, { postIds: ["bad"] },
+        { postIds: Array(21).fill(post) }, { postIds: [post], status: "hidden" }]) {
+        await request(app).post("/api/comments/previews").send(body).expect(400);
+    }
+    expect(query).not.toHaveBeenCalled();
+});
+
 it("lists only public fields and creates a trimmed comment with verified identity", async () => {
     query.mockImplementation(() => ({ rows: [{ ...item, author_id: id, email: "private@example.invalid" }] }));
     await request(app).get(thread).expect("Cache-Control", "no-store").expect(200, [item]);

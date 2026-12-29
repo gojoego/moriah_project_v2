@@ -1,11 +1,22 @@
 import { getToken } from "@/lib/auth";
-import type { CommentCursor, PublicComment } from "@/types/comment";
+import type { CommentCursor, CommentPreview, PublicComment } from "@/types/comment";
 import { ApiError, API_BASE_URL, handleResponse } from "./client";
 
 export const commentPageSize = 20;
 
 function threadUrl(postId: string) {
     return new URL(`${API_BASE_URL}/api/posts/${encodeURIComponent(postId)}/comments`);
+}
+
+export async function fetchCommentPreviews(postIds: string[], signal: AbortSignal) {
+    const response = await fetch(`${API_BASE_URL}/api/comments/previews`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ postIds }),
+        cache: "no-store",
+        signal,
+    });
+    return handleResponse<Record<string, CommentPreview>>(response);
 }
 
 export async function fetchComments(postId: string, after?: CommentCursor, signal?: AbortSignal) {

@@ -1,10 +1,17 @@
 import type { Request, Response } from "express";
 import type { AuthRequest } from "../types/auth";
 import {
-    commentOwnership, commentPagination, commentParams, commentPostParams, commentStatus, createCommentSchema,
+    commentOwnership, commentPagination, commentParams, commentPostParams, commentPreviews, commentStatus, createCommentSchema,
 } from "../schemas/comments";
-import { createCommentService, listCommentsService } from "../services/commentsService";
+import { commentPreviewsService, createCommentService, listCommentsService } from "../services/commentsService";
 import { deleteOwnComment, getOwnedCommentIds, moderateComment } from "../db/queries/comments";
+
+export async function commentPreviewsController(req: Request, res: Response) {
+    res.set("Cache-Control", "no-store");
+    const input = commentPreviews.safeParse(req.body);
+    if (!input.success) return res.status(400).json({ error: "Invalid story IDs" });
+    return res.json(await commentPreviewsService(input.data.postIds));
+}
 
 export async function listCommentsController(req: Request, res: Response) {
     res.set("Cache-Control", "no-store");

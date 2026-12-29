@@ -8,13 +8,14 @@ import type { PublicComment } from "@/types/comment";
 
 interface CommentItemProps {
     comment: PublicComment;
+    inline?: boolean;
     owned: boolean;
     admin: boolean;
     disabled: boolean;
     onRemove: (action: "delete" | "hide") => Promise<void>;
 }
 
-export function CommentItem({ comment, owned, admin, disabled, onRemove }: CommentItemProps) {
+export function CommentItem({ comment, owned, admin, disabled, onRemove, inline }: CommentItemProps) {
     const [open, setOpen] = useState(false);
     const [pending, setPending] = useState<"delete" | "hide">();
     const [error, setError] = useState("");
@@ -33,16 +34,17 @@ export function CommentItem({ comment, owned, admin, disabled, onRemove }: Comme
     }
 
     return (
-        <article className="space-y-3 py-5 [overflow-wrap:anywhere]">
-            <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-                <h3 className="font-semibold">{comment.author_name}</h3>
+        <article className={inline ? "[overflow-wrap:anywhere]" : "space-y-3 py-5 [overflow-wrap:anywhere]"}>
+            <header className={`flex flex-wrap items-baseline gap-x-4 gap-y-1 ${inline ? "" : "justify-between"}`}>
+                {inline ? <h4 className="font-display text-xl font-semibold">{comment.author_name}</h4>
+                    : <h3 className="font-semibold">{comment.author_name}</h3>}
                 <time className="text-sm text-card-foreground/80" dateTime={comment.created_at}>
                     {new Date(comment.created_at).toLocaleDateString(undefined, { dateStyle: "medium" })}
                 </time>
             </header>
-            <p className="whitespace-pre-wrap leading-relaxed">{comment.content}</p>
+            <p className={`whitespace-pre-wrap leading-relaxed ${inline ? "text-card-foreground/85" : ""}`}>{comment.content}</p>
             {(owned || admin || open) && (
-                <div className="flex flex-wrap gap-2">
+                <div className={`flex flex-wrap gap-2 ${inline ? "mt-2" : ""}`}>
                     {(owned || open) && (
                         <AlertDialog open={open} onOpenChange={next => {
                             if (!pending) { setError(""); setOpen(next); }
