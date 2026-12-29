@@ -173,18 +173,23 @@ export function CommentThread({ postId, token, admin, preview }: ThreadProps) {
     }
 
     const disabled = loading || !!pending;
+    const addStyle = "inline-flex min-h-10 items-center rounded-sm px-0 text-sm font-medium text-card-foreground/80 underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-card-foreground";
     return (
         <>
             {preview && (
-                <div className="flex items-center justify-between gap-2">
-                    <span>{comments.length}{cursor && "+"} {comments.length === 1 && !cursor ? "comment" : "comments"}</span>
+                <div className="flex flex-wrap items-center justify-between gap-x-3">
+                    <h3 className="text-sm text-card-foreground/90 sm:text-base">
+                        {comments.length === 0 && cursor ? "Comments" : (
+                            <>{comments.length}{cursor && "+"} {comments.length === 1 && !cursor ? "comment" : "comments"}</>
+                        )}
+                    </h3>
                     {token && !expired ? (
-                        <Button variant="ghost" aria-expanded={composing} disabled={!!pending}
+                        <Button variant="ghost" className={addStyle} aria-expanded={composing} disabled={!!pending}
                             onClick={() => setComposing(!composing)}>
                             {composing ? "Cancel" : "Add a comment"}
                         </Button>
                     ) : (
-                        <Link href={ROUTES.LOGIN} aria-label="Add a comment (sign in)">Add a comment</Link>
+                        <Link className={addStyle} href={ROUTES.LOGIN} aria-label="Add a comment (sign in)">Add a comment</Link>
                     )}
                 </div>
             )}
@@ -202,9 +207,11 @@ export function CommentThread({ postId, token, admin, preview }: ThreadProps) {
             </p>
             {ownershipError && <p role="alert">We couldn’t check which comments are yours. Please reload to try again.</p>}
             {comments.length > 0 && (
-                <div className="mt-5 divide-y divide-border border-t border-border">
+                <div className={preview
+                    ? "mb-4 ml-1 mt-2 space-y-5 border-l-2 border-primary/60 py-1 pl-4 sm:ml-2 sm:pl-7"
+                    : "mt-5 divide-y divide-border border-t border-border"}>
                     {comments.map(comment => (
-                        <CommentItem key={comment.id} comment={comment} disabled={disabled}
+                        <CommentItem inline={!!preview} key={comment.id} comment={comment} disabled={disabled}
                             owned={!expired && owned.has(comment.id)} admin={!expired && admin}
                             onRemove={action => mutate(action, comment.id)} />
                     ))}
@@ -213,7 +220,8 @@ export function CommentThread({ postId, token, admin, preview }: ThreadProps) {
             {!preview && !comments.length && !loading && !loadError && <p className="mt-6">No comments yet.</p>}
             {loadError && <p role="alert" className="my-4">We couldn’t load comments.</p>}
             {(cursor || loadError) && (
-                <Button variant="outline" disabled={disabled} onClick={() => {
+                <Button variant="outline" className={preview ? "ml-1 focus-visible:ring-card-foreground sm:ml-2" : undefined}
+                    disabled={disabled} onClick={() => {
                     setLoading(true);
                     setStatus("");
                     setPageRequest(loadError ? { ...pageRequest } : { after: cursor });

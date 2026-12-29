@@ -67,7 +67,7 @@ export function StoryBatch({ posts, ownedPostIds, session }: StoryBatchProps) {
 
     return (
         <PostList posts={posts} ownedPostIds={ownedPostIds} renderComments={post => (
-            <section aria-label={`Comments on ${post.deceased_name}`} className="mt-5 border-t border-border pt-4">
+            <section aria-label={`Comments on ${post.deceased_name}`} className="mt-5 border-t border-border/50 pt-2">
                 {failed ? (
                     <p role="alert">We couldn’t load comments. <Button variant="outline" onClick={() => setFailed(false)}>Try again</Button></p>
                 ) : batch ? (

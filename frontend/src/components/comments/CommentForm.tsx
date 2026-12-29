@@ -35,7 +35,7 @@ export function CommentForm({ disabled, pending, onPost, inline }: CommentFormPr
     }
 
     return (
-        <form onSubmit={submit} className="space-y-3">
+        <form onSubmit={submit} className={inline ? "my-3 space-y-3" : "space-y-3"}>
             <div className="flex items-center justify-between gap-2 text-sm">
                 <label htmlFor={id} className="font-semibold">Your comment</label>
                 <span id={countId} className="tabular-nums">{count.toLocaleString()} / 2,000</span>
