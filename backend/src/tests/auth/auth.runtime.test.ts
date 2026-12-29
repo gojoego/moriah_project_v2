@@ -49,27 +49,14 @@ describe("Authentication request boundaries", () => {
         }
     });
 
-    it("rejects signup outside the invite list after valid legal acceptance", async () => {
-        const env = jest.replaceProperty(process, "env", {
-            ...process.env,
-            BETA_ALLOWED_EMAILS: "invited@example.com",
-        });
-        try {
-            const response = await request(app)
-                .post("/api/auth/signup")
-                .send({
-                    email: "uninvited@example.com",
-                    password: "Password123!",
-                    displayName: "Uninvited User",
-                    acceptedTerms: true,
-                    ageConfirmed: true,
-                });
-
-            expect(response.status).toBe(403);
-            expect(response.body).toEqual({ error: "Signups are currently invite-only." });
-        } finally {
-            env.restore();
-        }
+    it("does not disclose eligibility when mailbox proof is missing", async () => {
+        await request(app).post("/api/auth/signup").send({
+            email: "uninvited@example.invalid",
+            password: "Password123!",
+            displayName: "Uninvited User",
+            acceptedTerms: true,
+            ageConfirmed: true,
+        }).expect(400, { error: "Invalid or expired signup verification code" });
     });
 
     it("keeps the account login limit across different client IPs", async () => {

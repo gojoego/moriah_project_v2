@@ -2,7 +2,7 @@ import request from "supertest";
 import app from "../../app";
 import { createHash } from "node:crypto";
 import { sendSignupCodeEmail } from "../../services/email";
-import { createUser, getUserByEmail, storeSignupChallenge } from "../../db/queries/users";
+import { createUser, storeSignupChallenge } from "../../db/queries/users";
 
 jest.mock("../../db/queries/users", () => ({
     createUser: jest.fn(),
@@ -12,73 +12,49 @@ jest.mock("../../db/queries/users", () => ({
 jest.mock("../../services/email", () => ({ sendSignupCodeEmail: jest.fn() }));
 
 describe("POST /api/auth/signup", () => {
-    it("does not create an invited account or issue a token without mailbox proof", async () => {
-        const env = jest.replaceProperty(process, "env", {
-            ...process.env,
-            BETA_ALLOWED_EMAILS: "invited@example.invalid",
-        });
-        try {
-            const response = await request(app).post("/api/auth/signup").send({
-                email: "invited@example.invalid",
-                password: "Password123!",
-                displayName: "Invited User",
-                acceptedTerms: true,
-                ageConfirmed: true,
-            });
-            expect(createUser).not.toHaveBeenCalled();
-            expect(response.status).toBe(400);
-            expect(response.body.token).toBeUndefined();
-        } finally {
-            env.restore();
-        }
+    beforeEach(() => jest.resetAllMocks());
+
+    const email = "invited@example.invalid";
+    const signup = { email, password: "Password123!", displayName: "Reader", acceptedTerms: true, ageConfirmed: true };
+
+    it("requires mailbox proof and conceals denied registration", async () => {
+        const missing = await request(app).post("/api/auth/signup").send(signup).expect(400);
+        expect(createUser).not.toHaveBeenCalled();
+        jest.mocked(createUser).mockResolvedValueOnce(null);
+        await request(app).post("/api/auth/signup")
+            .send({ ...signup, verificationCode: "a".repeat(32) }).expect(400, missing.body);
+        expect(missing.body.token).toBeUndefined();
     });
 
-    it("sends the invited mailbox an opaque code and stores only its hash", async () => {
-        const email = "invited@example.invalid";
-        const env = jest.replaceProperty(process, "env", {
-            ...process.env,
-            BETA_ALLOWED_EMAILS: email,
-        });
-        try {
-            jest.mocked(storeSignupChallenge).mockResolvedValueOnce(true);
-            const accepted = await request(app).post("/api/auth/signup/code").send({ email });
-            expect(accepted.status).toBe(202);
-            expect(accepted.body.token).toBeUndefined();
-            const [[recipient, code]] = jest.mocked(sendSignupCodeEmail).mock.calls;
-            expect(recipient).toBe(email);
-            expect(code).toMatch(/^[a-f0-9]{32}$/);
-            expect(storeSignupChallenge).toHaveBeenCalledWith(email, createHash("sha256").update(code).digest("hex"));
-
-            const uninvited = await request(app).post("/api/auth/signup/code")
-                .send({ email: "other@example.invalid" });
-            expect(uninvited.body).toEqual(accepted.body);
-            expect(sendSignupCodeEmail).toHaveBeenCalledTimes(1);
-            expect(getUserByEmail).toHaveBeenCalledTimes(1);
-        } finally {
-            env.restore();
-        }
+    it("sends only eligible mailboxes an opaque code and stores only its hash", async () => {
+        jest.mocked(storeSignupChallenge).mockResolvedValueOnce(true).mockResolvedValueOnce(null);
+        const accepted = await request(app).post("/api/auth/signup/code").send({ email }).expect(202);
+        expect(accepted.body.token).toBeUndefined();
+        const [[recipient, code]] = jest.mocked(sendSignupCodeEmail).mock.calls;
+        expect(recipient).toBe(email);
+        expect(code).toMatch(/^[a-f0-9]{32}$/);
+        expect(storeSignupChallenge).toHaveBeenCalledWith(email, createHash("sha256").update(code).digest("hex"));
+        await request(app).post("/api/auth/signup/code")
+            .send({ email: "other@example.invalid" }).expect(202, accepted.body);
+        expect(sendSignupCodeEmail).toHaveBeenCalledTimes(1);
     });
 
-    it("returns the same accepted response when signup mail delivery fails", async () => {
-        const email = "delivery@example.invalid";
-        const env = jest.replaceProperty(process, "env", {
-            ...process.env,
-            BETA_ALLOWED_EMAILS: email,
-        });
+    it("conceals delivery and policy failures and fails closed", async () => {
         const log = jest.spyOn(console, "error").mockImplementation(() => {});
         try {
-            jest.mocked(storeSignupChallenge).mockResolvedValueOnce(true);
+            jest.mocked(storeSignupChallenge).mockResolvedValueOnce(true).mockRejectedValueOnce(new Error(email));
             jest.mocked(sendSignupCodeEmail).mockRejectedValueOnce(new Error("private provider detail"));
-            const eligible = await request(app).post("/api/auth/signup/code").send({ email });
-            const ineligible = await request(app).post("/api/auth/signup/code")
-                .send({ email: "not-invited@example.invalid" });
-            expect(eligible.status).toBe(202);
-            expect(ineligible.status).toBe(202);
-            expect(eligible.body).toEqual(ineligible.body);
-            expect(log.mock.calls).toEqual([["Signup verification delivery failed"]]);
+            const eligible = await request(app).post("/api/auth/signup/code").send({ email }).expect(202);
+            await request(app).post("/api/auth/signup/code").send({ email }).expect(202, eligible.body);
+            expect(sendSignupCodeEmail).toHaveBeenCalledTimes(1);
+            expect(log.mock.calls).toEqual([["Signup verification delivery failed"], ["Signup verification request failed"]]);
+            jest.mocked(createUser).mockRejectedValueOnce(new Error(email));
+            const failed = await request(app).post("/api/auth/signup")
+                .send({ ...signup, verificationCode: "a".repeat(32) }).expect(500);
+            expect(failed.body).toEqual({ error: "Internal server error" });
+            expect(JSON.stringify(log.mock.calls)).not.toContain(email);
         } finally {
             log.mockRestore();
-            env.restore();
         }
     });
 

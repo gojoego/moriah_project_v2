@@ -35,3 +35,8 @@ VALUES
         'user'
     )
 ON CONFLICT DO NOTHING;
+INSERT INTO public.signup_allowlist (email) VALUES
+    ('e2e-signup-chromium@moriahproject.org'),
+    ('e2e-signup-firefox@moriahproject.org'),
+    ('e2e-signup-webkit@moriahproject.org')
+ON CONFLICT DO NOTHING;

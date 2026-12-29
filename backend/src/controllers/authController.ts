@@ -42,12 +42,6 @@ export async function signupController(
 
         const result = await signupService(parsed.data);
 
-        if (result.status === "invite_only") {
-            return res.status(403).json({
-                error: "Signups are currently invite-only.",
-            });
-        }
-
         if (result.status === "duplicate_email" || result.status === "invalid_verification") {
             return res.status(400).json({
                 error: "Invalid or expired signup verification code",
