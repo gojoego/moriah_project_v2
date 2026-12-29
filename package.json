@@ -8,6 +8,7 @@
     "dev": "concurrently \"cd frontend && npm run dev\" \"cd backend && npm run dev\"",
 
     "build": "cd frontend && npm run build && cd ../backend && npm run build",
+    "build:isolated": "node scripts/isolated-build.mjs build",
 
     "start": "concurrently \"cd frontend && npm run start\" \"cd backend && npm run start\"",
 
@@ -18,6 +19,7 @@
     "lint": "npm run lint:frontend && npm run lint:backend",
 
     "typecheck": "cd frontend && npm run typecheck && cd ../backend && npm run typecheck",
+    "typecheck:isolated": "node scripts/isolated-build.mjs typecheck",
 
     "test": "npm --prefix backend test && npm run test:sentry-privacy && npm run test:deployment",
     "test:deployment": "node --test backend/scripts/deployment-check.test.mjs",

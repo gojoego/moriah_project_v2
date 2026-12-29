@@ -1,6 +1,6 @@
 # Verification
 
-Covers: docs/context/verification.md, .cyc/config.json, .cyc/build-check.mjs, .cyc/isolated-build.mjs, .codex/hooks.json, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*, supabase/tests/admin_safeguards.sql, supabase/tests/account_sessions.sql, supabase/tests/account_deletion.sql, supabase/tests/feedback.sql, backend/src/tests/comments/comments.test.ts, backend/src/tests/comments/comments.integration.test.ts, supabase/tests/comments.sql
+Covers: docs/context/verification.md, scripts/build-check.mjs, scripts/isolated-build.mjs, package.json, frontend/package.json, backend/package.json, frontend/playwright.config.ts, frontend/tests, backend/src/tests, .github/workflows, frontend/next.config.ts, frontend/sentry.edge.config.ts, frontend/sentry.server.config.ts, frontend/src/instrumentation-client.ts, frontend/src/sentry-privacy.ts, frontend/scripts/*, supabase/tests/admin_safeguards.sql, supabase/tests/account_sessions.sql, supabase/tests/account_deletion.sql, supabase/tests/feedback.sql, backend/src/tests/comments/comments.test.ts, backend/src/tests/comments/comments.integration.test.ts, supabase/tests/comments.sql
 
 ## Current view
 
@@ -16,65 +16,48 @@ The feedback Jest suite exhausts the feedback IP budget and checks that logout a
 
 The Playwright logout case checks server revocation by replaying a retired bearer against the disposable E2E backend.
 
-The [CI workflow](../../.github/workflows/ci.yml) runs Full Stack CI on pull requests to `main` and the Playwright matrix on pull requests and pushes to `main` and `master`. Both jobs read Node.js 24 LTS from [`.nvmrc`](../../.nvmrc). Use the same Node major for CYC and local development. The Fly.io Dockerfile uses Node 24 on Debian Bookworm Slim, and the frontend's `engines.node` selects Node 24.x on Vercel. From the repository root, `npm run check` is the quick local type and lint pass. The separate CYC commands give each check its own result.
+The [CI workflow](../../.github/workflows/ci.yml) runs Full Stack CI on pull requests to `main` and the Playwright matrix on pull requests and pushes to `main` and `master`. Both jobs read Node.js 24 LTS from [`.nvmrc`](../../.nvmrc). Use the same Node major for local development. The Fly.io Dockerfile uses Node 24 on Debian Bookworm Slim, and the frontend's `engines.node` selects Node 24.x on Vercel. From the repository root, `npm run check` is the quick local type and lint pass. Run all four checks below for final verification.
 
-| CYC check | Existing command | Coverage and prerequisites |
+| Check | Root command | Coverage and prerequisites |
 | --- | --- | --- |
-| Typecheck | `node .cyc/isolated-build.mjs typecheck` | Runs the existing `npm run typecheck` in a temporary source snapshot without local dotenv files or stale Next.js validators. Requires npm registry access. |
+| Typecheck | `npm run typecheck:isolated` | Runs the existing `npm run typecheck` in a temporary source snapshot without local dotenv files or stale Next.js validators. Requires npm registry access. |
 | Lint | `npm run lint` | Frontend and backend ESLint rules. |
-| Backend and Sentry tests | `npm run test` | Full backend Jest and Supertest suite. Supertest needs loopback socket binding. Existing fixtures and mocks cover database and email boundaries without service credentials. Use a shell without production environment variables. |
-| Build | `node .cyc/isolated-build.mjs` | Installs locked frontend and backend dependencies in a temporary source snapshot and runs the existing guarded Next.js and backend build. Requires npm registry and Google Fonts access. |
-
-### Fresh-clone CYC setup
-
-From the repository root, restore the ignored CYC engine and skills before opening the first Codex session for the clone or running onboarding.
-
-```sh
-npx cyc-stack@0.11.0 init --hosts codex --dry-run
-npx cyc-stack@0.11.0 init --hosts codex
-```
-
-Review the dry run before installing. The installer uses the committed ownership manifest to preserve project configuration and recognize the existing hooks. After installation, open Codex and review the hooks through its normal trust controls. The hooks need the restored engine, and the application dependency installs below do not restore it.
+| Tests | `npm test` | Backend Jest and Supertest suite, Sentry privacy checks and deployment tests. Supertest needs loopback socket binding. Existing fixtures and mocks cover database and email boundaries without service credentials. Use a shell without production environment variables. |
+| Build | `npm run build:isolated` | Installs locked frontend and backend dependencies in a temporary source snapshot and runs the existing guarded Next.js and backend build. Requires npm registry and Google Fonts access. |
 
 ### Credential-free local verification
 
-Run `node .cyc/isolated-build.mjs` for the build or add `typecheck` for the typecheck. Both read the current root package files, frontend and backend, and build guard using Git's tracked and non-ignored file list. The launcher copies working-tree contents, including staged and unstaged edits and new non-ignored files, and skips deleted files. The snapshot excludes dotenv files, common credential and tool configuration files, dependencies, and generated output. Selected inputs must be regular files without symlink components. Keep credentials out of regular source files.
+Both isolated commands use `scripts/isolated-build.mjs` to read the current root package files, frontend and backend, and build guard using Git's tracked and non-ignored file list. The launcher copies working-tree contents, including staged and unstaged edits and new non-ignored files, and skips deleted files. The snapshot excludes dotenv files, common credential and tool configuration files, dependencies, and generated output. Selected inputs must be regular files without symlink components. Keep credentials out of regular source files.
 
 Each invocation uses a minimal environment, temporary home, and npm's standard cache shared between its two installs. The launcher removes these temporary files on completion. On interruption, it attempts to terminate the process tree first. If termination fails, it reports the retained directory for cleanup after the child processes have stopped. The existing guard checks the snapshot before building and sets the localhost API URL. Sentry uploads belong to a separate credentialed environment.
 
-For the full onboarding suite, use a credential-free Git checkout containing the changes under verification and complete the [CYC setup above](#fresh-clone-cyc-setup). Lint and repository tests run in that checkout and use its installed dependencies. Install from the checked-in lockfiles when preparing that checkout.
+Lint and tests run in the working checkout. Use a credential-free environment and install locked dependencies on a fresh clone before running the four checks.
 
 ```sh
 npm ci
 npm --prefix frontend ci
 npm --prefix backend ci
-node .cyc/engine/bin/cyc.mjs onboard --verify
+
+npm run typecheck:isolated
+npm run lint
+npm test
+npm run build:isolated
 ```
 
-`npm run ci:local` uses `npm install` and invokes the raw build. Use the CYC commands above for credential-free verification.
+`npm run ci:local` uses `npm install` and invokes the raw build. Use the isolated commands above to keep local credentials and generated files out of type checking and builds.
 
 ### Service-dependent verification
 
 - `npm run test:e2e` resets the local Supabase database at `127.0.0.1:54322` and loads `supabase/seed.e2e.sql` before starting Playwright. Use a disposable local Supabase stack, its container runtime, the Supabase CLI, `psql`, Playwright browser binaries, and isolated frontend and backend `.env.e2e` files with synthetic credentials. The [CI workflow](../../.github/workflows/ci.yml) defines the Playwright environment and covers Chromium, Firefox and WebKit. Playwright can reuse servers on ports 3000 and 4000 outside CI. Keep both ports free before the run, or use CI mode to prevent server reuse.
 - In local `backend/.env.e2e`, include `e2e-signup-chromium@moriahproject.org`, `e2e-signup-firefox@moriahproject.org`, and `e2e-signup-webkit@moriahproject.org` in the comma-separated `BETA_ALLOWED_EMAILS` value, as CI does. The signup spec uses a fixed address for each browser, and the API enforces the invite list during E2E runs. Restart any reused backend after changing the file.
-- [CodeQL](../../.github/workflows/codeql.yml) runs in GitHub Actions and publishes security results with `security-events: write`. [Backend deployment](../../.github/workflows/deploy-backend.yml) uses Fly.io credentials and is outside CYC verification.
+- [CodeQL](../../.github/workflows/codeql.yml) runs in GitHub Actions and publishes security results with `security-events: write`. [Backend deployment](../../.github/workflows/deploy-backend.yml) uses Fly.io credentials and is outside local verification.
 - Keep production database URLs, real accounts, deployment credentials and populated dotenv files out of verification. Follow [SECURITY.md](../../SECURITY.md) for test data and credential handling.
-
-### Codex hooks
-
-`.codex/hooks.json` declares `UserPromptSubmit` and `Stop`. Run `node .cyc/engine/bin/cyc.mjs onboard` for read-only installation and live host observations. After reviewing and trusting the project hooks in Codex, start a fresh session and verify prompt and completion observations separately. Run `node .cyc/engine/bin/cyc.mjs onboard --verify` from a credential-free checkout to execute the configured checks and record diagnostics.
-
-**Known upstream limitation in CYC 0.11.0.** Project delivery mode injects the session ID but omits the per-request token required by native onboarding. The project observed live `UserPromptSubmit` through the injected project-formatting context and matching prompt timestamp in the session state. The maintainer independently confirmed successful `Stop` execution through the matching runtime state. These observations establish that both hooks ran. Native onboarding additionally requires the injected token and the accepted Stop decision for the same request and configuration.
-
-A passing verification receipt attests to the configured commands on the covered source and configuration. Native onboarding can still exit 1 with `request-token-required` in a trusted project-mode session or `host-required` in a standalone verification checkout. The documented post-turn check uses the same request's injected token after Stop accepts the reply and before another prompt replaces its state. Default CYC delivery mode injects the token and applies its own reply and review-packet rules. The native check and verification receipt are bound to configuration, so observations collected in default mode cannot certify project mode after switching back.
-
-Revisit this limitation when an upstream CYC release exposes a supported request identity in project delivery mode, or when native readiness becomes an integration requirement. Qualify the candidate in a trusted Codex session with project delivery enabled. Confirm the prompt identity, the accepted Stop for the same request, the current verification receipt, and the CLI exit code.
 
 ### Frontend Sentry privacy
 
 The browser, Next.js Node server, and edge Sentry 11 initializers share an error-only policy. Automatic sensitive collection is disabled. The transport reconstructs exception envelopes with a generic message, standard error type, release metadata when available, and recognized compiled chunk locations (including Next.js SDK-normalized server and edge paths) and their matching source-map debug IDs. It drops attachments and all other envelope types. Performance traces, distributed trace propagation, breadcrumbs, structured logs, and replay are intentionally disabled. Rich exception messages and full stack frames are unavailable. The backend has a separate [error-only policy](backend-telemetry.md) verified through its Jest synthetic transport recorder.
 
-From the repository root on Node 24, run `npm run test:sentry-privacy` after installing locked frontend dependencies. The root `npm test` runs it after backend Jest, so the existing CYC `backend-test` command also runs it. The Node test uses an ephemeral loopback receiver. Edge and browser SDK entrypoints use synthetic fetch receivers under Node. Each fixture runs in a separate child with a minimal environment, and an assertion failure yields a nonzero exit.
+From the repository root on Node 24, run `npm run test:sentry-privacy` after installing locked frontend dependencies. The root `npm test` runs it after backend Jest. The Node test uses an ephemeral loopback receiver. Edge and browser SDK entrypoints use synthetic fetch receivers under Node. Each fixture runs in a separate child with a minimal environment, and an assertion failure yields a nonzero exit.
 
 The test verifies that outgoing Sentry envelopes contain a sanitized exception, a compiled chunk location and matching debug ID, without synthetic sensitive values or non-error telemetry. It does not verify hosted ingestion, alerting, or source-map symbolication. Full Stack CI already invokes root `npm test` after installing both dependency trees, so it picks up this check once without a workflow change. Keep it in that job. If Jest is split into a separate CI command later, add `npm run test:sentry-privacy` as its own step there.
 
@@ -103,7 +86,7 @@ Run the administrative authorization suite and `supabase/tests/admin_safeguards.
 
 Use the profile Jest suite, account deletion browser case, and `supabase/tests/account_deletion.sql` on a disposable database to verify ownership, the explicit preservation choice and revoked access.
 
-Final beta verification combines the four configured CYC checks, disposable PostgreSQL regression files and the full browser matrix. Status and hosted limits are tracked in [Beta security readiness](beta-security-readiness.md).
+Final beta verification combines the four root checks above, disposable PostgreSQL regression files and the full browser matrix. Status and hosted limits are tracked in [Beta security readiness](beta-security-readiness.md).
 
 Set `MA001_TEST_DB_PORT` only for the synthetic loopback PostgreSQL instance when running the post access and password-reset Jest suites. The post fixture rolls back its audit table and the reset suite uses a uniquely named schema that it removes on completion.
 
@@ -113,4 +96,10 @@ The signup case holds local Next.js scripts until server-rendered email and disp
 
 ## Lessons
 
-- 2026-12-01 · CYC setup: A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.
+- 2026-12-01 · A stale Next.js route validator can make type checking fail after a route rename. Use a clean verification checkout to distinguish generated output from a source error.
+
+### Workflow decision · 2026-12-28
+
+The project retired CYC after recurring orchestration blockers delayed work even when application checks passed. Original-source comparisons and session-bound verification sometimes required repeated runs. Maintaining the installation and reconciling those results added development time without a demonstrated efficiency gain.
+
+The project keeps regression evidence, component documentation, isolated builds and CI checks. The [historical change records](changes/) remain available for context. Reconsider orchestration if project complexity or contributor count increases coordination needs, or if a trial demonstrates measurable benefits such as faster reviews or fewer missed regressions.

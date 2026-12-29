@@ -7,10 +7,10 @@ import { fileURLToPath } from 'node:url';
 const root = realpathSync(fileURLToPath(new URL('../', import.meta.url)));
 const check = process.argv[2] ?? 'build';
 if (!['build', 'typecheck'].includes(check) || process.argv.length > 3) {
-  console.error('Usage: node .cyc/isolated-build.mjs [build|typecheck]');
+  console.error('Usage: node scripts/isolated-build.mjs [build|typecheck]');
   process.exit(2);
 }
-const buildInputs = ['package.json', 'package-lock.json', 'frontend', 'backend', '.cyc/build-check.mjs'];
+const buildInputs = ['package.json', 'package-lock.json', 'frontend', 'backend', 'scripts/build-check.mjs'];
 const excludedDirectories = new Set([
   'node_modules', '.git', '.next', '.turbo', '.cache', '.vercel', 'dist',
   'build', 'out', 'coverage', 'playwright-report', 'test-results',
@@ -104,7 +104,7 @@ try {
     await npm(['ci'], join(snapshot, project), env);
   }
   if (check === 'typecheck') await npm(['run', 'typecheck'], snapshot, { ...env, NEXT_TELEMETRY_DISABLED: '1' });
-  else await run(process.execPath, ['.cyc/build-check.mjs', home, temp], snapshot, env);
+  else await run(process.execPath, ['scripts/build-check.mjs', home, temp], snapshot, env);
 } catch (error) {
   console.error(`Isolated ${check} failed: ${error.message}`);
   process.exitCode = interrupted === 'SIGINT' ? 130 : interrupted === 'SIGTERM' ? 143 : 1;

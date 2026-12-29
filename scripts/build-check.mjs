@@ -15,7 +15,7 @@ const buildEnvFiles = [
 
 for (const file of buildEnvFiles) {
   if (lstatSync(file, { throwIfNoEntry: false })) {
-    console.error(`CYC build requires a credential-free checkout. Found ${file}.`);
+    console.error(`Isolated build requires a credential-free checkout. Found ${file}.`);
     process.exit(1);
   }
 }
